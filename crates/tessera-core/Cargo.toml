@@ -1,6 +1,6 @@
 [package]
 name = "tessera-core"
-description = "Documento: árbol de bloques, operaciones y deshacer."
+description = "Documento: árbol de bloques sobre Loro, operaciones y deshacer."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -11,3 +11,10 @@ workspace = true
 
 [dependencies]
 tessera-model.workspace = true
+loro = "=1.20.0"
+serde_json.workspace = true
+uuid.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+tessera-md.workspace = true
