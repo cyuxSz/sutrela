@@ -16,6 +16,8 @@ workspace = true
 [dependencies]
 tessera-model.workspace = true
 tessera-app.workspace = true
+tessera-md.workspace = true
+fmt-md-gh.workspace = true
 clap.workspace = true
 anyhow.workspace = true
 serde_json.workspace = true

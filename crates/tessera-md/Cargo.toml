@@ -11,3 +11,8 @@ workspace = true
 
 [dependencies]
 tessera-model.workspace = true
+comrak = { version = "1.4", default-features = false }
+serde_json = { workspace = true, features = ["preserve_order"] }
+serde-saphyr = "3"
+indexmap.workspace = true
+
