@@ -297,3 +297,12 @@ L6 es el camino crítico, porque todo lo visible depende del editor.
 - **Ver y editar Mermaid dentro de Tessera** (renderizarlo, no solo importarlo y exportarlo). Requiere un motor JS bajo demanda (V8 sin interfaz o WebView2) en un proceso aparte.
 - **Editor de draw.io incrustado** en modo embed, para editar archivos `.drawio` con su propia herramienta.
 - Más formatos de importación y exportación, según se necesiten.
+
+## 8. Avance
+
+| Fecha | Lote | Estado |
+|---|---|---|
+| 2026-12-12 | L0 Fundación | ✅ Repositorio privado, CI verde en Windows/Linux/macOS, `cargo xtask arch`, CLI, app gpui-kit mínima |
+| 2026-12-12 | L3 Markdown | 🟡 Primera parte: lectura y escritura sin pérdidas (652/652 ejemplos de CommonMark, 8010 `.md` reales); regenerado equivalente al 98,9 %; exportador `md-github`. Falta: suite de GFM y propiedades por fuzzing |
+| 2026-12-12 | L2 Modelo | 🟡 Primera parte: `DocStore` sobre Loro (cargar, editar, mover, deshacer/rehacer, instantánea); 19 MB con 10 400 bloques (decisión 0005). Falta: marcas en `LoroText`, operaciones de bloque completas, proptest |
+
