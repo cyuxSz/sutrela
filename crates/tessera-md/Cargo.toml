@@ -1,0 +1,13 @@
+[package]
+name = "tessera-md"
+description = "Markdown ⇄ documento, sin pérdidas."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+tessera-model.workspace = true

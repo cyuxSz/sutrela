@@ -1,0 +1,6 @@
+[alias]
+xtask = "run --quiet --package xtask --"
+
+# Linker rápido. En Linux usa mold si está instalado (ver docs/decisiones/0002-compilacion-rapida.md).
+[target.x86_64-pc-windows-msvc]
+linker = "rust-lld"
