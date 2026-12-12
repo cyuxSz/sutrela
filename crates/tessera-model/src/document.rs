@@ -172,6 +172,11 @@ pub enum Inline {
         alias: Option<String>,
     },
     LineBreak,
+    /// Sintaxis en línea no modelada (HTML en línea, imagen en línea, referencia a nota al pie...),
+    /// guardada tal cual.
+    Raw {
+        markdown: String,
+    },
 }
 
 impl Inline {
@@ -191,6 +196,7 @@ impl Inline {
             Inline::Math { tex } => tex.clone(),
             Inline::WikiLink { target, alias } => alias.clone().unwrap_or_else(|| target.clone()),
             Inline::LineBreak => "\n".into(),
+            Inline::Raw { markdown } => markdown.clone(),
         }
     }
 }

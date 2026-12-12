@@ -27,6 +27,8 @@ publish = false
 [workspace.dependencies]
 tessera-model = { path = "crates/tessera-model" }
 tessera-app = { path = "crates/tessera-app" }
+tessera-md = { path = "crates/tessera-md" }
+fmt-md-gh = { path = "crates/fmt/fmt-md-gh" }
 ui-kit = { path = "ui/ui-kit" }
 
 serde = { version = "1", features = ["derive"] }

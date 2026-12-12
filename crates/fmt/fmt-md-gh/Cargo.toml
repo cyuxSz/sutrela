@@ -11,3 +11,4 @@ workspace = true
 
 [dependencies]
 tessera-model.workspace = true
+tessera-md.workspace = true
