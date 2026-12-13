@@ -1,5 +1,5 @@
 //! Exportación a CommonMark puro.
 //!
-//! Implementa `tessera_model::format::Exporter`. Lote L13.
+//! Implementa `sutrela_model::format::Exporter`. Lote L13.
 
-use tessera_model as _;
+use sutrela_model as _;

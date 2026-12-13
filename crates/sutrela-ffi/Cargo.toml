@@ -1,0 +1,13 @@
+[package]
+name = "sutrela-ffi"
+description = "Puente UniFFI para la app móvil."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+sutrela-model.workspace = true

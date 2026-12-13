@@ -1969,22 +1969,22 @@ dependencies = [
 name = "fmt-html"
 version = "0.0.1"
 dependencies = [
- "tessera-model",
+ "sutrela-model",
 ]
 
 [[package]]
 name = "fmt-md-gh"
 version = "0.0.1"
 dependencies = [
- "tessera-md",
- "tessera-model",
+ "sutrela-md",
+ "sutrela-model",
 ]
 
 [[package]]
 name = "fmt-md-plain"
 version = "0.0.1"
 dependencies = [
- "tessera-model",
+ "sutrela-model",
 ]
 
 [[package]]
@@ -7212,6 +7212,135 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "13c2bddecc57b384dee18652358fb23172facb8a2c51ccc10d74c157bdea3292"
 
 [[package]]
+name = "sutrela-app"
+version = "0.0.1"
+dependencies = [
+ "serde",
+ "serde_json",
+ "sutrela-model",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "sutrela-calc"
+version = "0.0.1"
+dependencies = [
+ "sutrela-model",
+]
+
+[[package]]
+name = "sutrela-cli"
+version = "0.0.1"
+dependencies = [
+ "anyhow",
+ "clap",
+ "fmt-md-gh",
+ "serde_json",
+ "sutrela-app",
+ "sutrela-md",
+ "sutrela-model",
+]
+
+[[package]]
+name = "sutrela-core"
+version = "0.0.1"
+dependencies = [
+ "loro",
+ "serde_json",
+ "sutrela-md",
+ "sutrela-model",
+ "thiserror 2.0.21",
+ "uuid",
+]
+
+[[package]]
+name = "sutrela-db"
+version = "0.0.1"
+dependencies = [
+ "sutrela-model",
+]
+
+[[package]]
+name = "sutrela-desktop"
+version = "0.0.1"
+dependencies = [
+ "sutrela-app",
+ "ui-kit",
+]
+
+[[package]]
+name = "sutrela-draw"
+version = "0.0.1"
+dependencies = [
+ "sutrela-model",
+]
+
+[[package]]
+name = "sutrela-ffi"
+version = "0.0.1"
+dependencies = [
+ "sutrela-model",
+]
+
+[[package]]
+name = "sutrela-gallery"
+version = "0.0.1"
+dependencies = [
+ "sutrela-app",
+ "ui-kit",
+]
+
+[[package]]
+name = "sutrela-md"
+version = "0.0.1"
+dependencies = [
+ "comrak",
+ "indexmap",
+ "serde-saphyr 3.0.0",
+ "serde_json",
+ "sutrela-model",
+]
+
+[[package]]
+name = "sutrela-model"
+version = "0.0.1"
+dependencies = [
+ "indexmap",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+ "uuid",
+]
+
+[[package]]
+name = "sutrela-search"
+version = "0.0.1"
+dependencies = [
+ "sutrela-model",
+]
+
+[[package]]
+name = "sutrela-store"
+version = "0.0.1"
+dependencies = [
+ "sutrela-model",
+]
+
+[[package]]
+name = "sutrela-study"
+version = "0.0.1"
+dependencies = [
+ "sutrela-model",
+]
+
+[[package]]
+name = "sutrela-sync"
+version = "0.0.1"
+dependencies = [
+ "sutrela-model",
+]
+
+[[package]]
 name = "svg_fmt"
 version = "0.4.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -7407,135 +7536,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "06794f8f6c5c898b3275aebefa6b8a1cb24cd2c6c79397ab15774837a0bc5755"
 dependencies = [
  "winapi-util",
-]
-
-[[package]]
-name = "tessera-app"
-version = "0.0.1"
-dependencies = [
- "serde",
- "serde_json",
- "tessera-model",
- "thiserror 2.0.21",
-]
-
-[[package]]
-name = "tessera-calc"
-version = "0.0.1"
-dependencies = [
- "tessera-model",
-]
-
-[[package]]
-name = "tessera-cli"
-version = "0.0.1"
-dependencies = [
- "anyhow",
- "clap",
- "fmt-md-gh",
- "serde_json",
- "tessera-app",
- "tessera-md",
- "tessera-model",
-]
-
-[[package]]
-name = "tessera-core"
-version = "0.0.1"
-dependencies = [
- "loro",
- "serde_json",
- "tessera-md",
- "tessera-model",
- "thiserror 2.0.21",
- "uuid",
-]
-
-[[package]]
-name = "tessera-db"
-version = "0.0.1"
-dependencies = [
- "tessera-model",
-]
-
-[[package]]
-name = "tessera-desktop"
-version = "0.0.1"
-dependencies = [
- "tessera-app",
- "ui-kit",
-]
-
-[[package]]
-name = "tessera-draw"
-version = "0.0.1"
-dependencies = [
- "tessera-model",
-]
-
-[[package]]
-name = "tessera-ffi"
-version = "0.0.1"
-dependencies = [
- "tessera-model",
-]
-
-[[package]]
-name = "tessera-gallery"
-version = "0.0.1"
-dependencies = [
- "tessera-app",
- "ui-kit",
-]
-
-[[package]]
-name = "tessera-md"
-version = "0.0.1"
-dependencies = [
- "comrak",
- "indexmap",
- "serde-saphyr 3.0.0",
- "serde_json",
- "tessera-model",
-]
-
-[[package]]
-name = "tessera-model"
-version = "0.0.1"
-dependencies = [
- "indexmap",
- "serde",
- "serde_json",
- "thiserror 2.0.21",
- "uuid",
-]
-
-[[package]]
-name = "tessera-search"
-version = "0.0.1"
-dependencies = [
- "tessera-model",
-]
-
-[[package]]
-name = "tessera-store"
-version = "0.0.1"
-dependencies = [
- "tessera-model",
-]
-
-[[package]]
-name = "tessera-study"
-version = "0.0.1"
-dependencies = [
- "tessera-model",
-]
-
-[[package]]
-name = "tessera-sync"
-version = "0.0.1"
-dependencies = [
- "tessera-model",
 ]
 
 [[package]]
@@ -7962,7 +7962,7 @@ name = "ui-editor"
 version = "0.0.1"
 dependencies = [
  "gpui-kit",
- "tessera-app",
+ "sutrela-app",
  "ui-kit",
 ]
 
@@ -7971,7 +7971,7 @@ name = "ui-kit"
 version = "0.0.1"
 dependencies = [
  "gpui-kit",
- "tessera-app",
+ "sutrela-app",
 ]
 
 [[package]]

@@ -7,7 +7,7 @@ struct Galeria;
 
 impl Render for Galeria {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-        div().size_full().p_4().child("Galería de Tessera")
+        div().size_full().p_4().child("Galería de Sutrela")
     }
 }
 
@@ -19,4 +19,4 @@ fn main() {
     });
 }
 
-use tessera_app as _;
+use sutrela_app as _;

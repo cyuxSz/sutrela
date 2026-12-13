@@ -1,4 +1,4 @@
-# Tessera: planificación por lotes
+# Sutrela: planificación por lotes
 
 Fecha: 2026-12-11 (revisado el 2026-12-12 con la ronda 4: gpui-kit, quiet.md, IronCalc y katex-rs; ver `docs/investigacion/ronda-4-conclusion.md`). Stack confirmado:
 - **núcleo en Rust**;
@@ -20,26 +20,26 @@ Proyecto a largo plazo: se prioriza la calidad sobre la velocidad.
 
    Además, la latencia desde la tecla hasta el pintado debe tener p95 ≤ 16 ms. La herramienta de medición ya existe en `prototipos/medir/`.
 3. **Módulos diferidos.** Hoja de cálculo, dibujo, PDF, navegador, IA y terminal se cargan solo al usarse. Si alguna vez se usa una pieza en JS (navegador, Archify o, en el futuro, Mermaid y draw.io), corre en un **proceso aparte** que se cierra al terminar.
-4. **Markdown estándar y portable.** El formato es CommonMark + GFM + frontmatter YAML + bloques de código con lenguaje, para que cualquier herramienta abra los archivos. Tessera no añade nada al `.md`; los ids y metadatos van en `.tessera/` o en SQLite. El estilo es propio de Tessera.
+4. **Markdown estándar y portable.** El formato es CommonMark + GFM + frontmatter YAML + bloques de código con lenguaje, para que cualquier herramienta abra los archivos. Sutrela no añade nada al `.md`; los ids y metadatos van en `.sutrela/` o en SQLite. El estilo es propio de Sutrela.
 5. **Todo se verifica con pruebas.** Hay pruebas unitarias, pruebas por propiedades (proptest) para el modelo y la sincronización, pruebas golden para Markdown y exportación, y medición de memoria y latencia en las piezas de interfaz.
 6. **Licencias:** MIT, Apache o BSD. `cargo-deny` las revisa en CI y no se aceptan GPL ni AGPL en la app.
 
 ## 2. Estructura del repositorio
 
 ```
-tessera/
+sutrela/
 ├─ crates/
-│  ├─ tessera-core      # modelo de documento: árbol de bloques, ids, operaciones, deshacer
-│  ├─ tessera-md        # Markdown ⇄ bloques, sin pérdidas
-│  ├─ tessera-store     # bóveda (carpeta de .md), sidecar .tessera/, índice SQLite FTS5
-│  ├─ tessera-sync      # Loro: CRDT, sin conexión, colaboración
-│  ├─ tessera-draw      # motor de dibujo: escena, rough/freehand, pulsos animados
-│  ├─ tessera-db        # bases de datos sobre frontmatter: vistas y filtros
-│  ├─ tessera-study     # FSRS, tarjetas, citas
-│  ├─ tessera-export    # HTML, PDF, DOCX, XLSX
-│  ├─ tessera-calc      # hoja de cálculo sobre IronCalc
-│  ├─ tessera-jsproc    # proceso web bajo demanda (navegador; en el futuro, Mermaid y draw.io)
-│  └─ tessera-ffi       # UniFFI para Kotlin y Swift
+│  ├─ sutrela-core      # modelo de documento: árbol de bloques, ids, operaciones, deshacer
+│  ├─ sutrela-md        # Markdown ⇄ bloques, sin pérdidas
+│  ├─ sutrela-store     # bóveda (carpeta de .md), sidecar .sutrela/, índice SQLite FTS5
+│  ├─ sutrela-sync      # Loro: CRDT, sin conexión, colaboración
+│  ├─ sutrela-draw      # motor de dibujo: escena, rough/freehand, pulsos animados
+│  ├─ sutrela-db        # bases de datos sobre frontmatter: vistas y filtros
+│  ├─ sutrela-study     # FSRS, tarjetas, citas
+│  ├─ sutrela-export    # HTML, PDF, DOCX, XLSX
+│  ├─ sutrela-calc      # hoja de cálculo sobre IronCalc
+│  ├─ sutrela-jsproc    # proceso web bajo demanda (navegador; en el futuro, Mermaid y draw.io)
+│  └─ sutrela-ffi       # UniFFI para Kotlin y Swift
 ├─ apps/
 │  ├─ desktop/          # gpui: shell, editor y módulos
 │  └─ mobile/           # Compose Multiplatform
@@ -76,14 +76,14 @@ Tamaño relativo de cada lote: **S** pequeño, **M** mediano, **L** grande, **XL
 5. **Leer quiet.md a fondo** (MIT, Rust + GPUI): editor por bloques, pizarra y CLI. Decidir qué módulos se reutilizan con aviso MIT (nunca sus iconos Nucleo ni su marca).
 - Acepta cuando: cada spike tiene datos medidos y una decisión escrita en `docs/decisiones/`.
 
-**L2. Modelo de documento (`tessera-core`)**
+**L2. Modelo de documento (`sutrela-core`)**
 - Contenido:
   - árbol de bloques con ids estables;
   - texto con rope (`ropey` o similar) y marcas de formato en línea;
   - operaciones atómicas, transacciones y deshacer/rehacer.
 - Acepta cuando: proptest confirma que aplicar y luego deshacer devuelve el estado original, y 10 000 bloques caben en menos de 20 MB.
 
-**L3. Markdown sin pérdidas (`tessera-md`)**
+**L3. Markdown sin pérdidas (`sutrela-md`)**
 - Contenido:
   - `comrak` con GFM y frontmatter;
   - bloques de código con lenguaje (` ```diagrama `, ` ```mermaid `, ...) como bloques ricos; un ` ```mermaid ` importado se conserva tal cual mientras no se convierta a diagrama propio;
@@ -91,11 +91,11 @@ Tamaño relativo de cada lote: **S** pequeño, **M** mediano, **L** grande, **XL
   - al guardar se reescriben solo los bloques modificados.
 - Acepta cuando: con un corpus propio de pruebas (y documentos de CommonMark/GFM), leer y escribir sin cambios da **los mismos bytes**.
 
-**L4. Bóveda e índice (`tessera-store`)**
+**L4. Bóveda e índice (`sutrela-store`)**
 - Contenido:
   - la carpeta es la bóveda;
   - vigilancia de cambios externos (git, otros editores);
-  - sidecar `.tessera/`;
+  - sidecar `.sutrela/`;
   - SQLite con búsqueda de texto completo (FTS5), enlaces entrantes y etiquetas.
 - Acepta cuando: indexa 10 000 notas en un tiempo razonable, sin bloquear la interfaz, y detecta las ediciones externas.
 
@@ -113,7 +113,7 @@ Tamaño relativo de cada lote: **S** pequeño, **M** mediano, **L** grande, **XL
 - Contenido:
   - ventana, barra lateral con árbol de la bóveda y pestañas;
   - **paleta de comandos** con registro de comandos;
-  - temas mediante tokens de diseño (estilo propio de Tessera);
+  - temas mediante tokens de diseño (estilo propio de Sutrela);
   - registro de módulos con carga diferida;
   - accesibilidad (AccessKit).
 - Acepta cuando: reposo ≤ 90 MB y arranque < 1 s.
@@ -163,7 +163,7 @@ Tamaño relativo de cada lote: **S** pequeño, **M** mediano, **L** grande, **XL
 | L13b | Importación | L | L3, L10 |
 | L14 | Hoja de cálculo | L | L5 |
 
-**L10. Motor de dibujo propio (`tessera-draw`)**
+**L10. Motor de dibujo propio (`sutrela-draw`)**
 
 Todo el motor está escrito en Rust y se dibuja con gpui, con formato de escena propio. No usa la librería de Excalidraw ni la de draw.io.
 
@@ -191,13 +191,13 @@ La escena guarda, además del dibujo, su **significado**: nodos, aristas, grupos
   - visor de PDF con resaltados y notas: elegir entre pdfium-render y un visor en Rust puro con un spike corto;
   - citas con hayagriva y BibTeX.
 
-**L13. Exportación (`tessera-export`)**
+**L13. Exportación (`sutrela-export`)**
 - Contenido:
   - **HTML autocontenido** con animaciones e interacción;
   - **PDF** vectorial (evaluar krilla o typst) y animado opcional con JS/OCG;
   - **DOCX** con SVG y PNG de respaldo, o GIF animado;
   - **XLSX** desde tablas, bases de datos y hojas.
-  - **Markdown portable** con perfiles de destino, para llevar a un repositorio o a otra herramienta lo escrito en Tessera:
+  - **Markdown portable** con perfiles de destino, para llevar a un repositorio o a otra herramienta lo escrito en Sutrela:
     - **GitHub / GitLab:** los diagramas se traducen a ` ```mermaid ` cuando su tipo lo permite (flujo, secuencia, estados, clases, Gantt); si no, se guardan como SVG junto al `.md` con un enlace de imagen. Fórmulas como `$…$` / `$$…$$` y avisos como `> [!NOTE]`;
     - **CommonMark puro:** diagramas y fórmulas como SVG/PNG;
     - **Obsidian:** enlaces `[[ ]]` y propiedades en el frontmatter;
@@ -211,7 +211,7 @@ La escena guarda, además del dibujo, su **significado**: nodos, aristas, grupos
   - ` ```mermaid ` → diagrama propio, para los tipos de L13;
   - `.drawio`, `.excalidraw` y `.svg` → escena propia;
   - DOCX y HTML → bloques (texto, títulos, listas, tablas, imágenes).
-- Acepta cuando: exportar e importar de nuevo un documento propio (por ejemplo, Tessera → Markdown de GitHub → Tessera) conserva el contenido, y los diagramas siguen siendo editables.
+- Acepta cuando: exportar e importar de nuevo un documento propio (por ejemplo, Sutrela → Markdown de GitHub → Sutrela) conserva el contenido, y los diagramas siguen siendo editables.
 
 **L14. Hoja de cálculo**
 - Contenido: IronCalc (MIT/Apache) más una cuadrícula virtualizada en gpui, fórmulas, formato, importar y exportar XLSX, y tablas incrustadas en documentos. Zenkai (AGPL) solo como referencia de ideas: no se copia su código.
@@ -227,7 +227,7 @@ La escena guarda, además del dibujo, su **significado**: nodos, aristas, grupos
 | L19 | IA y terminal | L | L5, L7 |
 | L20 | Empaquetado y actualizaciones | M | L17 |
 
-**L15. Sincronización y colaboración (`tessera-sync`)**
+**L15. Sincronización y colaboración (`sutrela-sync`)**
 - Contenido:
   - Loro como fuente de verdad durante la edición, con el `.md` como proyección;
   - sincronización entre dispositivos (relay ligero o carpeta compartida);
@@ -278,7 +278,7 @@ L6 es el camino crítico, porque todo lo visible depende del editor.
 
 ## 5. Primeros pasos concretos
 
-1. Crear el repo `tessera` (privado) y ejecutar **L0**.
+1. Crear el repo `sutrela` (privado) y ejecutar **L0**.
 2. Montar el `corpus/` de pruebas de L3 con la suite oficial de CommonMark/GFM más documentos propios.
 3. Ejecutar **L1** de inmediato. El spike de IME (L1.1) es el más importante, porque si falla cambia el plan del editor.
 4. L2 y L5 en paralelo.
@@ -291,11 +291,11 @@ L6 es el camino crítico, porque todo lo visible depende del editor.
 | Visor de PDF: pdfium o Rust puro | Spike al inicio de L12 |
 | PDF de salida: krilla o typst | Inicio de L13 |
 | Sincronización: relay propio o carpeta compartida para el primer móvil | L15 |
-| Nombre público: "Tessera" está muy ocupado (ver 8) | Antes de publicar; se mantiene como nombre en clave |
+| ~~Nombre público~~ → **Sutrela** (decisión 0007; falta registro IMPI/EUIPO y dominios) | Antes de publicar |
 
 ## 7. Versiones futuras (fuera del plan actual)
 
-- **Ver y editar Mermaid dentro de Tessera** (renderizarlo, no solo importarlo y exportarlo). Requiere un motor JS bajo demanda (V8 sin interfaz o WebView2) en un proceso aparte.
+- **Ver y editar Mermaid dentro de Sutrela** (renderizarlo, no solo importarlo y exportarlo). Requiere un motor JS bajo demanda (V8 sin interfaz o WebView2) en un proceso aparte.
 - **Editor de draw.io incrustado** en modo embed, para editar archivos `.drawio` con su propia herramienta.
 - Más formatos de importación y exportación, según se necesiten.
 
@@ -308,3 +308,4 @@ L6 es el camino crítico, porque todo lo visible depende del editor.
 | 2026-12-12 | Decisiones | Usuario: contrato v0 aprobado; colaboración sin pérdidas exigida en L15 (adenda a 0005); editor combinado (0006); quiet.md solo referencia; gpui-kit con gpui-pre 0.3.16 confirmado |
 | 2026-12-12 | L2 Modelo | 🟡 Primera parte: `DocStore` sobre Loro (cargar, editar, mover, deshacer/rehacer, instantánea); 19 MB con 10 400 bloques (decisión 0005). Falta: marcas en `LoroText`, operaciones de bloque completas, proptest |
 | 2026-12-12 | L1.4 Móvil | 🟢 Spike S9: gpui-kit corre en Android (emulador API 36) con el backend `gpui_android` (Apache-2.0, vía quiet.md) adaptado a gpui-pre 0.3.16; Gboard funciona; 78–80 MB PSS. Candidato a sustituir Compose en móvil; falta medir Compose en Android, un teléfono arm64 e iOS |
+| 2026-12-12 | Nombre | El proyecto pasa a llamarse **Sutrela** (decisión 0007): crates, CLI, repositorio y extensión `.sdraw` |

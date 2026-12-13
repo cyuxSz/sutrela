@@ -1,4 +1,4 @@
-# Tessera: arquitectura pensada para avanzar rápido
+# Sutrela: arquitectura pensada para avanzar rápido
 
 Fecha: 2026-12-12. Complementa a `planning.md`.
 
@@ -13,31 +13,31 @@ El objetivo es que **varios agentes (Claude, Antigravity, OpenCode) trabajen a l
 
 ```
 ┌──────────────────────────────────────────────────────────────────────┐
-│ apps/  desktop (gpui)   mobile (Compose MP)   cli (tessera)          │  ← solo arranque y cableado
+│ apps/  desktop (gpui)   mobile (Compose MP)   cli (sutrela)          │  ← solo arranque y cableado
 ├──────────────────────────────────────────────────────────────────────┤
 │ ui/    ui-kit  ui-editor  ui-draw  ui-sheet  ui-db  ui-study  ...    │  ← solo gpui: pintar y capturar entrada
 ├──────────────────────────────────────────────────────────────────────┤
-│ tessera-app   comandos · espacio de trabajo · registro de módulos    │  ← estado de la app, SIN interfaz
+│ sutrela-app   comandos · espacio de trabajo · registro de módulos    │  ← estado de la app, SIN interfaz
 │               eventos · selección · deshacer global · ajustes        │
 ├──────────────────────────────────────────────────────────────────────┤
 │ núcleo  core  md  store  sync  draw  db  study  calc  search         │  ← lógica pura, sin interfaz
 │ formatos  fmt-md-gh  fmt-html  fmt-pdf  fmt-docx  fmt-xlsx           │
 │           fmt-mermaid  fmt-drawio  fmt-excalidraw  ...               │
 ├──────────────────────────────────────────────────────────────────────┤
-│ tessera-model   tipos, ids, esquemas, traits (CONTRATO)              │  ← cambia poco y con revisión
+│ sutrela-model   tipos, ids, esquemas, traits (CONTRATO)              │  ← cambia poco y con revisión
 └──────────────────────────────────────────────────────────────────────┘
 ```
 
 Reglas de dependencia, que `cargo-deny` y una prueba de arquitectura hacen cumplir:
-- `tessera-model` no depende de nada del proyecto.
-- El núcleo y los formatos solo dependen de `tessera-model` y de crates externos. **Nunca de gpui.**
-- `tessera-app` depende del núcleo, pero no de gpui.
-- Los crates `ui-*` dependen de `tessera-app` y de gpui. Ningún crate de las capas inferiores depende de ellos.
-- `tessera-ffi`, para el móvil, expone `tessera-app` mediante UniFFI. El móvil reutiliza toda la lógica y solo dibuja.
+- `sutrela-model` no depende de nada del proyecto.
+- El núcleo y los formatos solo dependen de `sutrela-model` y de crates externos. **Nunca de gpui.**
+- `sutrela-app` depende del núcleo, pero no de gpui.
+- Los crates `ui-*` dependen de `sutrela-app` y de gpui. Ningún crate de las capas inferiores depende de ellos.
+- `sutrela-ffi`, para el móvil, expone `sutrela-app` mediante UniFFI. El móvil reutiliza toda la lógica y solo dibuja.
 
 **Por qué acelera:** gpui es pesado de compilar. Con esta separación, más o menos el 80 % del trabajo (núcleo, formatos y app) compila y se prueba en segundos, en cualquier máquina y en CI, sin ventana.
 
-## 2. El contrato: `tessera-model`
+## 2. El contrato: `sutrela-model`
 
 Contiene solo tipos y traits, sin lógica pesada:
 - `DocId`, `BlockId`, `Block` (tipo, atributos, hijos) y `Inline` (texto con marcas);
@@ -50,7 +50,7 @@ Contiene solo tipos y traits, sin lógica pesada:
   ```
 - el trait `Command` (sección 3).
 
-**Regla para trabajar en paralelo:** cambiar `tessera-model` exige una nota de decisión breve en `docs/decisiones/` y revisión. Sin esa regla, los agentes rompen el trabajo de otros.
+**Regla para trabajar en paralelo:** cambiar `sutrela-model` exige una nota de decisión breve en `docs/decisiones/` y revisión. Sin esa regla, los agentes rompen el trabajo de otros.
 
 ## 3. Todo es un comando
 
@@ -64,7 +64,7 @@ pub trait Command { const ID: &'static str; type Args: Serialize + DeserializeOw
 El mismo comando lo usan:
 - la **paleta de comandos**, los **atajos** y el **menú `/`**;
 - la **IA**: los comandos se publican como herramientas, así que la IA en toda la app sale casi gratis;
-- la **CLI**: `tessera run block.insert --doc x.md --args '{...}'`;
+- la **CLI**: `sutrela run block.insert --doc x.md --args '{...}'`;
 - el **móvil**, vía FFI;
 - las **pruebas**: guiones de comandos que comparan el estado final con uno esperado (golden).
 
@@ -72,21 +72,21 @@ El mismo comando lo usan:
 
 ## 4. Documento sobre Loro desde el principio
 
-`tessera-core` guarda el documento **directamente en Loro**: un árbol de bloques (LoroTree) más el texto de cada bloque (LoroText). El `.md` en disco es una proyección que se lee y se escribe con `tessera-md`.
+`sutrela-core` guarda el documento **directamente en Loro**: un árbol de bloques (LoroTree) más el texto de cada bloque (LoroText). El `.md` en disco es una proyección que se lee y se escribe con `sutrela-md`.
 
 - Ya tenemos deshacer y rehacer, historial y fusión sin conexión. La colaboración (L15) se reduce a **transportar** cambios, sin migrar el modelo. Esto evita una reescritura grande a mitad del proyecto.
 - Lo que queda por verificar en L2 es la **RAM con 10 000 bloques**, frente al presupuesto de ≤ 20 MB del modelo. Si Loro no cabe, el plan B es un modelo propio, con Loro solo para sincronizar.
 
-## 5. CLI `tessera`, la herramienta de los agentes
+## 5. CLI `sutrela`, la herramienta de los agentes
 
 ```
-tessera import  notas.docx  -o vault/
-tessera export  vault/doc.md --to md-github  -o out/
-tessera export  vault/doc.md --to pdf -o out/doc.pdf
-tessera render  vault/diagrama.tdraw --png out/d.png     # dibujo sin interfaz
-tessera run     <comando> --args ...
-tessera check   vault/                                     # valida, ida y vuelta de Markdown
-tessera bench   --doc 10k                                  # memoria y tiempos del núcleo
+sutrela import  notas.docx  -o vault/
+sutrela export  vault/doc.md --to md-github  -o out/
+sutrela export  vault/doc.md --to pdf -o out/doc.pdf
+sutrela render  vault/diagrama.sdraw --png out/d.png     # dibujo sin interfaz
+sutrela run     <comando> --args ...
+sutrela check   vault/                                     # valida, ida y vuelta de Markdown
+sutrela bench   --doc 10k                                  # memoria y tiempos del núcleo
 ```
 
 Con ella, un agente que trabaja en la exportación DOCX o en el motor de dibujo **no necesita el editor terminado** para avanzar y probar.
@@ -97,7 +97,7 @@ Con ella, un agente que trabaja en la exportación DOCX o en el motor de dibujo 
 - **Galería (`apps/gallery`):** app gpui pequeña que muestra cada componente y vista con datos de ejemplo, como el "storybook" de Zed. Sirve para iterar la interfaz sin pasar por toda la app.
 - **Pruebas sin ventana:** el `TestAppContext` y `#[gpui::test]` de gpui simulan la entrada y comprueban el estado. *Hay que verificar en L0 que vienen en gpui 0.3 con la feature `test-support`.*
 - **Capturas comparadas:** la galería renderiza cada vista a PNG y se compara con una referencia, tolerando pequeñas diferencias. Es lo que permite a los agentes detectar cambios visuales.
-- **Módulos diferidos:** cada `ui-*` se registra en `tessera-app` con una fábrica. No ocupa memoria hasta que se abre y libera todo al cerrarse. El código sí va compilado dentro del ejecutable: lo diferido es la memoria. Lo pesado y externo (navegador y piezas web) va en procesos aparte.
+- **Módulos diferidos:** cada `ui-*` se registra en `sutrela-app` con una fábrica. No ocupa memoria hasta que se abre y libera todo al cerrarse. El código sí va compilado dentro del ejecutable: lo diferido es la memoria. Lo pesado y externo (navegador y piezas web) va en procesos aparte.
 
 ## 7. Pruebas como motor de velocidad
 
@@ -109,7 +109,7 @@ Con ella, un agente que trabaja en la exportación DOCX o en el motor de dibujo 
 | Conformidad | Suite oficial de CommonMark y GFM | md |
 | Interfaz sin ventana | `gpui::test` | ui-* |
 | Visual | Capturas de la galería comparadas | ui-* |
-| Memoria y latencia | `tools/medir` + `tessera bench` | CI de Windows, por lote |
+| Memoria y latencia | `tools/medir` + `sutrela bench` | CI de Windows, por lote |
 | Arquitectura | Prueba que revisa el grafo de dependencias | Workspace |
 
 Cada lote empieza con **pruebas que fallan** (como hace `factory-spec`). El agente itera hasta que pasan, sin depender de ti.
@@ -130,10 +130,10 @@ Cada carril es dueño de sus crates. Los agentes de carriles distintos no editan
 |---|---|---|---|
 | **1. Contrato y núcleo** | model, core, md, store, search | Día 1 | Claude Opus para model y core; Sonnet para el resto |
 | **2. Editor (camino crítico)** | ui-kit, ui-editor, apps/desktop, apps/gallery | Día 1, con un modelo de ejemplo en memoria mientras llega el núcleo | Claude Opus |
-| **3. Formatos** | fmt-* (md-gh, html, docx, pdf, xlsx, mermaid, drawio, excalidraw) | Cuando `tessera-model` sea estable (unas 2 semanas) | Antigravity/Gemini y OpenCode: trabajo bien delimitado y con pruebas golden |
+| **3. Formatos** | fmt-* (md-gh, html, docx, pdf, xlsx, mermaid, drawio, excalidraw) | Cuando `sutrela-model` sea estable (unas 2 semanas) | Antigravity/Gemini y OpenCode: trabajo bien delimitado y con pruebas golden |
 | **4. Dibujo** | draw (escena, layout, render a SVG/PNG sin interfaz), luego ui-draw | Cuando el modelo sea estable | Antigravity o Sonnet para el núcleo; Opus para ui-draw |
 | **5. Datos y estudio** | db (consultas y vistas), study (FSRS), calc (IronCalc) | Cuando el modelo sea estable | Sonnet o Gemini |
-| **6. Plataforma** | tessera-app, tessera-ffi, CLI, tools/medir, CI | Día 1 | Sonnet |
+| **6. Plataforma** | sutrela-app, sutrela-ffi, CLI, tools/medir, CI | Día 1 | Sonnet |
 | **7. Móvil** | apps/mobile | Tras el spike L1.4 | Más adelante |
 
 El carril 2 marca el ritmo. Los demás avanzan **a la vez**, de modo que cuando el editor esté listo, la exportación, el dibujo y los datos ya están hechos y probados por CLI. Solo falta conectarles la interfaz.
@@ -151,26 +151,26 @@ El carril 2 marca el ritmo. Los demás avanzan **a la vez**, de modo que cuando 
 ## 11. Estructura del repositorio
 
 ```
-tessera/
+sutrela/
 ├─ crates/
-│  ├─ tessera-model/        # CONTRATO
-│  ├─ tessera-core/         # documento sobre Loro, operaciones, deshacer
-│  ├─ tessera-md/           # Markdown ⇄ documento, sin pérdidas
-│  ├─ tessera-store/        # bóveda, sidecar, SQLite
-│  ├─ tessera-search/       # FTS5, enlaces entrantes
-│  ├─ tessera-sync/         # transporte de cambios Loro
-│  ├─ tessera-draw/         # escena, layout, render sin interfaz
-│  ├─ tessera-db/           # vistas y consultas sobre frontmatter
-│  ├─ tessera-study/        # FSRS, tarjetas, citas
-│  ├─ tessera-calc/         # IronCalc
-│  ├─ tessera-app/          # comandos, espacio de trabajo, módulos (sin interfaz)
-│  ├─ tessera-ffi/          # UniFFI
+│  ├─ sutrela-model/        # CONTRATO
+│  ├─ sutrela-core/         # documento sobre Loro, operaciones, deshacer
+│  ├─ sutrela-md/           # Markdown ⇄ documento, sin pérdidas
+│  ├─ sutrela-store/        # bóveda, sidecar, SQLite
+│  ├─ sutrela-search/       # FTS5, enlaces entrantes
+│  ├─ sutrela-sync/         # transporte de cambios Loro
+│  ├─ sutrela-draw/         # escena, layout, render sin interfaz
+│  ├─ sutrela-db/           # vistas y consultas sobre frontmatter
+│  ├─ sutrela-study/        # FSRS, tarjetas, citas
+│  ├─ sutrela-calc/         # IronCalc
+│  ├─ sutrela-app/          # comandos, espacio de trabajo, módulos (sin interfaz)
+│  ├─ sutrela-ffi/          # UniFFI
 │  └─ fmt/                  # un crate por formato: md-gh, md-plain, html, pdf, docx, xlsx, mermaid, drawio, excalidraw
 ├─ ui/                      # ui-kit, ui-editor, ui-draw, ui-sheet, ui-db, ui-study (gpui)
 ├─ apps/
 │  ├─ desktop/              # ejecutable gpui
 │  ├─ gallery/              # galería de componentes y capturas comparadas
-│  ├─ cli/                  # tessera
+│  ├─ cli/                  # sutrela
 │  └─ mobile/               # Compose Multiplatform
 ├─ tools/medir/             # memoria y latencia
 ├─ corpus/                  # documentos de prueba (golden)
@@ -181,8 +181,8 @@ tessera/
 
 1. Workspace con todos los crates vacíos, las reglas de dependencia y la prueba de arquitectura.
 2. CI con nextest, clippy, fmt, cargo-deny y sccache en Windows, Linux y macOS.
-3. Versión inicial de `tessera-model`: los tipos de la sección 2, revisados contigo.
-4. CLI `tessera` con `check` y `bench` vacíos que ya se ejecutan.
+3. Versión inicial de `sutrela-model`: los tipos de la sección 2, revisados contigo.
+4. CLI `sutrela` con `check` y `bench` vacíos que ya se ejecutan.
 5. Galería gpui que abre una ventana y genera una captura PNG. Aquí se verifica que gpui 0.3 permite probar sin ventana.
 6. `tools/medir` integrado en CI.
 

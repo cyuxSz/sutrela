@@ -1,5 +1,5 @@
 [package]
-name = "tessera-gallery"
+name = "sutrela-gallery"
 description = "Galería de componentes y vistas, con capturas comparadas."
 version.workspace = true
 edition.workspace = true
@@ -10,5 +10,5 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
-tessera-app.workspace = true
+sutrela-app.workspace = true
 ui-kit.workspace = true

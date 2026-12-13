@@ -7,7 +7,7 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 New-Item -ItemType Directory -Force $Salida | Out-Null
-$env:TESSERA_SALIDA = $Salida
+$env:SUTRELA_SALIDA = $Salida
 Remove-Item -ErrorAction SilentlyContinue (Join-Path $Salida "fases-$Nombre.csv")
 $csv = Join-Path $Salida "memoria-$Nombre.csv"
 "t_ms,working_set_mb,privada_mb,procesos" | Set-Content -Encoding utf8 $csv

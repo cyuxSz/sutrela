@@ -2,7 +2,7 @@
 
 Fecha: 2026-12-12. Estado: aceptada provisionalmente (revisar en L15, colaboración).
 
-Medido con 10 000 párrafos (asignador contador, `cargo run --release -p tessera-core --example variantes`):
+Medido con 10 000 párrafos (asignador contador, `cargo run --release -p sutrela-core --example variantes`):
 
 | Esquema Loro | MB |
 |---|---|

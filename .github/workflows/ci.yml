@@ -41,7 +41,7 @@ jobs:
         with:
           components: clippy
       - uses: Swatinem/rust-cache@v2
-      - run: cargo clippy -p ui-kit -p ui-editor -p tessera-desktop -p tessera-gallery --all-targets
+      - run: cargo clippy -p ui-kit -p ui-editor -p sutrela-desktop -p sutrela-gallery --all-targets
 
   licencias:
     name: Licencias (cargo-deny)

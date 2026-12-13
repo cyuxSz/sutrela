@@ -10,5 +10,5 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
-tessera-model.workspace = true
-tessera-md.workspace = true
+sutrela-model.workspace = true
+sutrela-md.workspace = true
