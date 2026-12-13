@@ -307,4 +307,4 @@ L6 es el camino crítico, porque todo lo visible depende del editor.
 | 2026-12-12 | L3 Markdown | 🟡 Primera parte: lectura y escritura sin pérdidas (652/652 ejemplos de CommonMark, 8010 `.md` reales); regenerado equivalente al 98,9 %; exportador `md-github`. Falta: suite de GFM y propiedades por fuzzing |
 | 2026-12-12 | Decisiones | Usuario: contrato v0 aprobado; colaboración sin pérdidas exigida en L15 (adenda a 0005); editor combinado (0006); quiet.md solo referencia; gpui-kit con gpui-pre 0.3.16 confirmado |
 | 2026-12-12 | L2 Modelo | 🟡 Primera parte: `DocStore` sobre Loro (cargar, editar, mover, deshacer/rehacer, instantánea); 19 MB con 10 400 bloques (decisión 0005). Falta: marcas en `LoroText`, operaciones de bloque completas, proptest |
-
+| 2026-12-12 | L1.4 Móvil | 🟢 Spike S9: gpui-kit corre en Android (emulador API 36) con el backend `gpui_android` (Apache-2.0, vía quiet.md) adaptado a gpui-pre 0.3.16; Gboard funciona; 78–80 MB PSS. Candidato a sustituir Compose en móvil; falta medir Compose en Android, un teléfono arm64 e iOS |
