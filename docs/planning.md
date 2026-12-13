@@ -104,7 +104,7 @@ Tamaño relativo de cada lote: **S** pequeño, **M** mediano, **L** grande, **XL
 | # | Lote | Tamaño | Depende de |
 |---|---|---|---|
 | L5 | Shell gpui (sobre gpui-kit) | S/M | L0 |
-| L6 | Editor I: texto por bloques (sobre el input de gpui-kit) | L | L1.1, L2, L5 |
+| L6 | Editor I: tramos de texto continuo (editor combinado, decisión 0006) | L | L1.1, L2, L5 |
 | L7 | Editor II: bloques | L | L6, L3 |
 | L8 | Bloques ricos | L | L7, L1.3 |
 | L9 | Búsqueda y navegación | M | L4, L5 |
@@ -118,10 +118,11 @@ Tamaño relativo de cada lote: **S** pequeño, **M** mediano, **L** grande, **XL
   - accesibilidad (AccessKit).
 - Acepta cuando: reposo ≤ 90 MB y arranque < 1 s.
 
-**L6. Editor I: texto por bloques.** Sigue siendo el camino crítico, pero el input de gpui-kit ya resuelve cursor, selección, IME, deshacer y accesibilidad dentro de cada bloque.
+**L6. Editor I: tramos de texto continuo.** Sigue siendo el camino crítico. El editor es **combinado** (decisión 0006): la prosa se escribe de forma continua y solo los elementos ricos son bloques. El input de gpui-kit resuelve cursor, selección, IME, deshacer y accesibilidad dentro de cada tramo.
 - Contenido:
-  - un input de gpui-kit por bloque, en una lista virtualizada;
-  - movimiento del cursor y selección **entre** bloques, partir y unir bloques (Enter y Retroceso);
+  - un input de gpui-kit por tramo (bloques de texto consecutivos, partidos en trozos), en una lista virtualizada;
+  - mapeo de líneas del tramo a ids de bloque; Enter y Retroceso parten y unen bloques sin salir del tramo;
+  - cursor y selección continuos entre trozos y a través de bloques ricos;
   - deshacer global que combine el de cada bloque con el del documento;
   - portapapeles entre bloques (Markdown y texto plano).
 - Acepta cuando:
@@ -129,7 +130,7 @@ Tamaño relativo de cada lote: **S** pequeño, **M** mediano, **L** grande, **XL
   - el IME funciona en español, japonés y chino;
   - las pruebas de interacción (selección y portapapeles) pasan.
 
-**L7. Editor II: bloques tipo Notion**
+**L7. Editor II: bloques ricos dentro del editor combinado**
 - Contenido:
   - bloques: títulos, listas, tareas, citas, avisos y separadores;
   - código con resaltado tree-sitter;
@@ -290,7 +291,7 @@ L6 es el camino crítico, porque todo lo visible depende del editor.
 | Visor de PDF: pdfium o Rust puro | Spike al inicio de L12 |
 | PDF de salida: krilla o typst | Inicio de L13 |
 | Sincronización: relay propio o carpeta compartida para el primer móvil | L15 |
-| Comprobación de la marca y el dominio "Tessera" | Antes de publicar |
+| Nombre público: "Tessera" está muy ocupado (ver 8) | Antes de publicar; se mantiene como nombre en clave |
 
 ## 7. Versiones futuras (fuera del plan actual)
 
@@ -304,5 +305,6 @@ L6 es el camino crítico, porque todo lo visible depende del editor.
 |---|---|---|
 | 2026-12-12 | L0 Fundación | ✅ Repositorio privado, CI verde en Windows/Linux/macOS, `cargo xtask arch`, CLI, app gpui-kit mínima |
 | 2026-12-12 | L3 Markdown | 🟡 Primera parte: lectura y escritura sin pérdidas (652/652 ejemplos de CommonMark, 8010 `.md` reales); regenerado equivalente al 98,9 %; exportador `md-github`. Falta: suite de GFM y propiedades por fuzzing |
+| 2026-12-12 | Decisiones | Usuario: contrato v0 aprobado; colaboración sin pérdidas exigida en L15 (adenda a 0005); editor combinado (0006); quiet.md solo referencia; gpui-kit con gpui-pre 0.3.16 confirmado |
 | 2026-12-12 | L2 Modelo | 🟡 Primera parte: `DocStore` sobre Loro (cargar, editar, mover, deshacer/rehacer, instantánea); 19 MB con 10 400 bloques (decisión 0005). Falta: marcas en `LoroText`, operaciones de bloque completas, proptest |
 

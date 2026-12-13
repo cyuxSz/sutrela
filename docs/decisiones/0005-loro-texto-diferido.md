@@ -30,3 +30,10 @@ El pico transitorio al cargar (~150 MB con el esquema A) también hay que medirl
 - Pico de carga: 88 MB (con el esquema A eran 153 MB).
 - Primera edición de un bloque: ~17 µs; las siguientes, ~5 µs.
 - Instantánea: 1,1 MB.
+
+**Revisión del 2026-12-12 (con el usuario):** aceptada para avanzar, con un requisito para L15: la
+pérdida por primera edición concurrente **no debe poder ocurrir**. Plan: cuando un documento pasa a
+compartido (o se abre en una sesión con otros), el dueño convierte en un solo cambio todos los
+bloques que aún son valor a `LoroText` antes de sincronizar. A partir de ahí todas las ediciones son
+sobre `LoroText` y Loro las fusiona. Los documentos solo locales siguen con el esquema diferido.
+Se cubrirá con pruebas de concurrencia (dos réplicas que editan el mismo bloque).

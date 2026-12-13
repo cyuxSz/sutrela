@@ -1,6 +1,6 @@
 # 0003 · gpui-kit como base de la interfaz
 
-Fecha: 2026-12-12. Estado: aceptada (pendiente de las mediciones del spike S8).
+Fecha: 2026-12-12. Estado: aceptada y confirmada por el usuario (S8 dentro de presupuesto).
 
 - Se usa `gpui-kit = "=0.13.0"` (Apache-2.0, Longbridge), que trae `gpui-pre 0.3.16` (instantánea semanal
   de gpui de Zed), `gpui-base` y `gpui-component` (árbol, pestañas, paleta, temas, tablas, editor
