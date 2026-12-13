@@ -11,3 +11,4 @@ workspace = true
 
 [dependencies]
 sutrela-model.workspace = true
+thiserror.workspace = true

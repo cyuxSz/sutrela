@@ -10,6 +10,8 @@ use sutrela_model::command::CommandInfo;
 pub struct AppCtx {
     /// Documento activo (provisional hasta que exista `sutrela-core`).
     pub document: Document,
+    /// Bóveda y pestañas.
+    pub workspace: crate::Workspace,
 }
 
 /// Resultado serializado de un comando.

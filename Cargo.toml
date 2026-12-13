@@ -28,6 +28,7 @@ publish = false
 sutrela-model = { path = "crates/sutrela-model" }
 sutrela-app = { path = "crates/sutrela-app" }
 sutrela-md = { path = "crates/sutrela-md" }
+sutrela-store = { path = "crates/sutrela-store" }
 fmt-md-gh = { path = "crates/fmt/fmt-md-gh" }
 ui-kit = { path = "ui/ui-kit" }
 
