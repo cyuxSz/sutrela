@@ -41,7 +41,9 @@ jobs:
         with:
           components: clippy
       - uses: Swatinem/rust-cache@v2
-      - run: cargo clippy -p ui-kit -p ui-editor -p sutrela-desktop -p sutrela-gallery --all-targets
+      - run: cargo clippy -p ui-kit -p ui-editor -p sutrela-desktop -p sutrela-gallery --all-targets -- -D warnings
+      - name: Pruebas de interfaz sin ventana
+        run: cargo test -p sutrela-desktop
 
   licencias:
     name: Licencias (cargo-deny)

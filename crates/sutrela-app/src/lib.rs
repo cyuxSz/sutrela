@@ -4,5 +4,14 @@
 //! escritorio (`ui/*`), la CLI, el móvil (FFI) y las pruebas usan exactamente este código.
 
 pub mod command;
+pub mod workspace;
 
 pub use command::{AppCtx, Command, CommandRegistry, Outcome};
+pub use workspace::{Tab, Workspace};
+
+/// Registro con todos los comandos integrados de la app.
+pub fn registry() -> CommandRegistry {
+    let mut reg = CommandRegistry::new();
+    workspace::register(&mut reg);
+    reg
+}
