@@ -1,6 +1,6 @@
 [package]
 name = "ui-kit"
-description = "Componentes base de Tessera sobre gpui-kit: tema, listas virtuales, paneles."
+description = "Componentes base de Sutrela sobre gpui-kit: tema, listas virtuales, paneles."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -10,5 +10,5 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
-tessera-app.workspace = true
+sutrela-app.workspace = true
 gpui-kit.workspace = true

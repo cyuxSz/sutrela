@@ -1,13 +1,13 @@
-//! `tessera`: la CLI del núcleo. Cada función del núcleo se expone aquí para que otros programas
+//! `sutrela`: la CLI del núcleo. Cada función del núcleo se expone aquí para que otros programas
 //! y las pruebas verifiquen de extremo a extremo sin interfaz.
 
 use anyhow::{Context, bail};
 use clap::{Parser, Subcommand};
 use std::path::{Path, PathBuf};
-use tessera_model::format::{Exporter, NoAssets};
+use sutrela_model::format::{Exporter, NoAssets};
 
 #[derive(Parser)]
-#[command(name = "tessera", version, about = "Tessera: núcleo desde la terminal")]
+#[command(name = "sutrela", version, about = "Sutrela: núcleo desde la terminal")]
 struct Cli {
     #[command(subcommand)]
     cmd: Cmd,
@@ -74,11 +74,11 @@ fn exporter(id: &str) -> anyhow::Result<Box<dyn Exporter>> {
 fn main() -> anyhow::Result<()> {
     match Cli::parse().cmd {
         Cmd::Info => {
-            println!("tessera {}", env!("CARGO_PKG_VERSION"));
-            println!("contrato v{}", tessera_model::CONTRACT_VERSION);
+            println!("sutrela {}", env!("CARGO_PKG_VERSION"));
+            println!("contrato v{}", sutrela_model::CONTRACT_VERSION);
         }
         Cmd::Commands => {
-            let reg = tessera_app::CommandRegistry::new();
+            let reg = sutrela_app::CommandRegistry::new();
             for c in reg.list() {
                 println!("{}\t{}", c.id, c.title);
             }
@@ -90,7 +90,7 @@ fn main() -> anyhow::Result<()> {
             for f in &files {
                 let src = std::fs::read_to_string(f)
                     .with_context(|| format!("leyendo {}", f.display()))?;
-                let p = tessera_md::parse(&src);
+                let p = sutrela_md::parse(&src);
                 let escrito = p.write(&p.doc);
                 if escrito != src {
                     malos += 1;
@@ -128,12 +128,12 @@ fn main() -> anyhow::Result<()> {
             let src = std::fs::read_to_string(&file)?;
             println!(
                 "{}",
-                serde_json::to_string_pretty(&tessera_md::parse(&src).doc)?
+                serde_json::to_string_pretty(&sutrela_md::parse(&src).doc)?
             );
         }
         Cmd::Export { file, to, out } => {
             let src = std::fs::read_to_string(&file)?;
-            let doc = tessera_md::parse(&src).doc;
+            let doc = sutrela_md::parse(&src).doc;
             let name = file
                 .file_stem()
                 .and_then(|s| s.to_str())
@@ -151,19 +151,19 @@ fn main() -> anyhow::Result<()> {
         }
         Cmd::Bench { blocks } => {
             let t = std::time::Instant::now();
-            let mut doc = tessera_model::Document::new();
+            let mut doc = sutrela_model::Document::new();
             for i in 0..blocks {
-                doc.blocks.push(tessera_model::Block::new(
-                    tessera_model::BlockKind::Paragraph,
+                doc.blocks.push(sutrela_model::Block::new(
+                    sutrela_model::BlockKind::Paragraph,
                     format!("Párrafo {i}: texto de relleno para medir el modelo."),
                 ));
             }
             let construir = t.elapsed().as_secs_f64() * 1000.0;
             let t = std::time::Instant::now();
-            let md = tessera_md::to_markdown(&doc);
+            let md = sutrela_md::to_markdown(&doc);
             let generar = t.elapsed().as_secs_f64() * 1000.0;
             let t = std::time::Instant::now();
-            let p = tessera_md::parse(&md);
+            let p = sutrela_md::parse(&md);
             let leer = t.elapsed().as_secs_f64() * 1000.0;
             println!(
                 "{{\"bloques\": {blocks}, \"construir_ms\": {construir:.2}, \"generar_md_ms\": {generar:.2}, \"leer_md_ms\": {leer:.2}, \"md_kb\": {}, \"releidos\": {}}}",

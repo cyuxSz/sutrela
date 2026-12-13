@@ -1,5 +1,5 @@
 //! Exportación a HTML autocontenido.
 //!
-//! Implementa `tessera_model::format::Exporter`. Pendiente.
+//! Implementa `sutrela_model::format::Exporter`. Pendiente.
 
-use tessera_model as _;
+use sutrela_model as _;

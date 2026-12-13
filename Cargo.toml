@@ -1,7 +1,7 @@
 [workspace]
 resolver = "3"
 members = [
-    "crates/tessera-*",
+    "crates/sutrela-*",
     "crates/fmt/*",
     "ui/*",
     "apps/desktop",
@@ -10,9 +10,9 @@ members = [
     "xtask",
 ]
 # Por defecto solo lo que NO depende de gpui: compila y se prueba en segundos.
-# La interfaz se compila con `cargo build -p tessera-desktop` o `cargo xtask ui`.
+# La interfaz se compila con `cargo build -p sutrela-desktop` o `cargo xtask ui`.
 default-members = [
-    "crates/tessera-*",
+    "crates/sutrela-*",
     "crates/fmt/*",
     "apps/cli",
     "xtask",
@@ -25,9 +25,9 @@ rust-version = "1.88"
 publish = false
 
 [workspace.dependencies]
-tessera-model = { path = "crates/tessera-model" }
-tessera-app = { path = "crates/tessera-app" }
-tessera-md = { path = "crates/tessera-md" }
+sutrela-model = { path = "crates/sutrela-model" }
+sutrela-app = { path = "crates/sutrela-app" }
+sutrela-md = { path = "crates/sutrela-md" }
 fmt-md-gh = { path = "crates/fmt/fmt-md-gh" }
 ui-kit = { path = "ui/ui-kit" }
 

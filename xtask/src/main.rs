@@ -9,7 +9,7 @@ use std::process::Command;
 
 /// Crates que NO pueden depender (ni directa ni transitivamente) de gpui.
 fn es_sin_interfaz(nombre: &str) -> bool {
-    nombre.starts_with("tessera-") && nombre != "tessera-desktop" && nombre != "tessera-gallery"
+    nombre.starts_with("sutrela-") && nombre != "sutrela-desktop" && nombre != "sutrela-gallery"
         || nombre.starts_with("fmt-")
 }
 
@@ -64,9 +64,9 @@ fn arch() -> Result<()> {
             }
             let dn = id_nombre[id];
             if id != *m {
-                if nombre == "tessera-model" && miembros.contains(&id) {
+                if nombre == "sutrela-model" && miembros.contains(&id) {
                     errores.push(format!(
-                        "tessera-model depende de {dn}: el contrato no puede depender del proyecto"
+                        "sutrela-model depende de {dn}: el contrato no puede depender del proyecto"
                     ));
                 }
                 if es_sin_interfaz(nombre) && (dn.starts_with("gpui") || dn.starts_with("ui-")) {

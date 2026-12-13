@@ -1,4 +1,4 @@
-//! Tessera de escritorio. Por ahora, la ventana mínima con gpui-kit (L0); el shell llega en L5.
+//! Sutrela de escritorio. Por ahora, la ventana mínima con gpui-kit (L0); el shell llega en L5.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 use ui_kit::gpui_kit::*;
@@ -12,7 +12,7 @@ impl Render for Shell {
             .flex()
             .items_center()
             .justify_center()
-            .child("Tessera")
+            .child("Sutrela")
     }
 }
 
@@ -33,4 +33,4 @@ fn main() {
     });
 }
 
-use tessera_app as _;
+use sutrela_app as _;

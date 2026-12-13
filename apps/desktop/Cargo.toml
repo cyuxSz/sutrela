@@ -1,6 +1,6 @@
 [package]
-name = "tessera-desktop"
-description = "Tessera de escritorio (gpui)."
+name = "sutrela-desktop"
+description = "Sutrela de escritorio (gpui)."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -10,5 +10,5 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
-tessera-app.workspace = true
+sutrela-app.workspace = true
 ui-kit.workspace = true
