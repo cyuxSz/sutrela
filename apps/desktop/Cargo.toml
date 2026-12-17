@@ -13,6 +13,7 @@ workspace = true
 # Directo además de ui-kit: las macros de gpui (`actions!`, `#[gpui_kit::test]`) nombran el crate.
 gpui-kit.workspace = true
 sutrela-app.workspace = true
+sutrela-md.workspace = true
 ui-kit.workspace = true
 sutrela-store.workspace = true
 serde_json.workspace = true
