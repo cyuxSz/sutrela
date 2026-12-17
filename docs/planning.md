@@ -135,8 +135,13 @@ separa bloques ricos y divide los tramos en trozos de hasta 256 líneas lógicas
 conserva su ID de bloque, profundidad y rango en bytes UTF-8 dentro del trozo. Se puede
 inspeccionar con `cargo run -p sutrela-cli -- tramos archivo.md`; con `--documento-json`
 usa los IDs del documento de intercambio, sin reimportar Markdown. No escribe archivos ni
-reemplaza el editor provisional. Falta conectar la proyección a GPUI y Loro, edición estructural,
-selección entre trozos, portapapeles, IME y mediciones de aceptación.
+reemplaza el editor provisional. En escritorio, **Ver proyección** muestra una lectura breve
+de la primera región del borrador activo e indica cuántas regiones hay si son varias. Al
+cambiar de pestaña se muestra el documento correspondiente; después de escribir se usa
+**Actualizar proyección**. Ninguna de estas acciones guarda el archivo. Esta muestra no
+edita bloques ni sitúa el cursor: los rangos de la proyección no son offsets del Markdown
+original. Siguen pendientes los inputs por tramo, la integración con Loro, la edición
+estructural, selección entre trozos, portapapeles, IME y mediciones de aceptación.
 
 **L7. Editor II: bloques ricos dentro del editor combinado**
 - Contenido:
