@@ -37,3 +37,18 @@ compartido (o se abre en una sesión con otros), el dueño convierte en un solo 
 bloques que aún son valor a `LoroText` antes de sincronizar. A partir de ahí todas las ediciones son
 sobre `LoroText` y Loro las fusiona. Los documentos solo locales siguen con el esquema diferido.
 Se cubrirá con pruebas de concurrencia (dos réplicas que editan el mismo bloque).
+
+### Prueba local de la preparación (S-G)
+
+La prueba de `sutrela-core` usa una instantánea común, dos réplicas y cambios binarios en memoria.
+Comprueba las primeras inserciones simultáneas sobre un párrafo y un bloque anidado: deben conservar
+ambos textos, converger en cualquier orden de entrega y no duplicar una actualización repetida.
+
+```sh
+cargo test --offline -p sutrela-core primeras_ediciones_offline_convergen_sin_perder_texto
+```
+
+La preparación previa existe solo dentro de la prueba: convierte los bloques antes de distribuir la
+instantánea. La aplicación sigue usando la conversión diferida. Antes de habilitar colaboración,
+falta integrar y guardar esa preparación en la sesión del dueño, definir el transporte y comprobar
+reconexiones, permisos y recuperación reales.
