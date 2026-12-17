@@ -9,6 +9,7 @@ use std::rc::Rc;
 use std::time::Instant;
 
 use serde_json::{Value, json};
+use sutrela_app::tramos::{Region, proyectar};
 use sutrela_app::{AppCtx, CommandRegistry};
 use sutrela_store::Entry;
 use ui_kit::gpui_kit::component::{
@@ -69,6 +70,7 @@ pub struct Shell {
     palette_items: Vec<(SharedString, PaletteAction)>,
     /// Evita que `set_value` al cambiar de pestaña se tome como una edición.
     loading: bool,
+    proyeccion: Option<SharedString>,
     status: SharedString,
     focus: FocusHandle,
     _subs: Vec<Subscription>,
@@ -109,6 +111,7 @@ impl Shell {
             palette: cx.new(|cx| CommandState::new(window, cx)),
             palette_items: Vec::new(),
             loading: false,
+            proyeccion: None,
             status: "Sin bóveda: Ctrl+O para abrir una carpeta".into(),
             focus: cx.focus_handle(),
             _subs: subs,
@@ -192,7 +195,47 @@ impl Shell {
         self.editor
             .update(cx, |s, cx| s.set_value(text, window, cx));
         self.loading = false;
+        if self.proyeccion.is_some() {
+            self.actualizar_proyeccion();
+        }
         self.editor.read(cx).focus_handle(cx).focus(window, cx);
+        cx.notify();
+    }
+
+    fn actualizar_proyeccion(&mut self) {
+        let Some(tab) = self.ctx.workspace.active_tab() else {
+            self.proyeccion = None;
+            return;
+        };
+        let mapa = proyectar(&sutrela_md::parse(&tab.text).doc);
+        let muestra = match mapa.regiones.first() {
+            Some(Region::Texto { texto, lineas, .. }) => {
+                let linea: String = texto
+                    .split('\n')
+                    .next()
+                    .unwrap_or_default()
+                    .chars()
+                    .take(120)
+                    .collect();
+                let elipsis = if texto.chars().count() > linea.chars().count() {
+                    "…"
+                } else {
+                    ""
+                };
+                format!(
+                    "{} líneas en el primer trozo: {linea}{elipsis}",
+                    lineas.len()
+                )
+            }
+            Some(Region::Rico { .. }) => "La primera región es un bloque rico.".into(),
+            None => "El documento no tiene regiones.".into(),
+        };
+        self.proyeccion = Some(muestra.into());
+    }
+
+    fn proyectar_editor(&mut self, cx: &mut Context<Self>) {
+        self.sync_editor(cx);
+        self.actualizar_proyeccion();
         cx.notify();
     }
 
@@ -388,6 +431,46 @@ impl Shell {
             }))
     }
 
+    fn render_proyeccion(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        let etiqueta = if self.proyeccion.is_some() {
+            "Actualizar proyección"
+        } else {
+            "Ver proyección"
+        };
+        let actualizar = Button::new("actualizar-proyeccion")
+            .ghost()
+            .xsmall()
+            .label(etiqueta)
+            .on_click(cx.listener(|this, _, _, cx| this.proyectar_editor(cx)));
+        let mut controles = h_flex().gap_2().child(actualizar);
+        if self.proyeccion.is_some() {
+            controles = controles.child(
+                Button::new("ocultar-proyeccion")
+                    .ghost()
+                    .xsmall()
+                    .label("Ocultar")
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.proyeccion = None;
+                        cx.notify();
+                    })),
+            );
+        }
+        let mut panel = v_flex().px_4().pb_2().child(controles);
+        if let Some(muestra) = self.proyeccion.clone() {
+            panel = panel.child(
+                div()
+                    .id("proyeccion-documento")
+                    .role(Role::Status)
+                    .test_support()
+                    .aria_label(muestra.clone())
+                    .text_xs()
+                    .text_color(cx.theme().muted_foreground)
+                    .child(muestra),
+            );
+        }
+        panel
+    }
+
     fn render_sidebar(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let view = cx.entity();
         let name = self.ctx.workspace.vault.as_ref().map(|v| v.name());
@@ -465,17 +548,19 @@ impl Render for Shell {
                             .size_range(px(160.)..px(480.))
                             .child(self.render_sidebar(cx)),
                     )
-                    .child(resizable_panel().child(
-                        v_flex().size_full().child(self.render_tabs(cx)).child(
-                            div().flex_1().p_4().when(has_doc, |d| {
-                                d.child(
-                                    div().id("editor").test_support().size_full().child(
+                    .child(
+                        resizable_panel().child(
+                            v_flex()
+                                .size_full()
+                                .child(self.render_tabs(cx))
+                                .child(div().flex_1().p_4().when(has_doc, |d| {
+                                    d.child(div().id("editor").test_support().size_full().child(
                                         Textarea::new(&self.editor).h_full().bordered(false),
-                                    ),
-                                )
-                            }),
+                                    ))
+                                }))
+                                .when(has_doc, |d| d.child(self.render_proyeccion(cx))),
                         ),
-                    )),
+                    ),
             )
             .child(
                 h_flex()
@@ -526,6 +611,75 @@ mod tests {
         )
         .unwrap();
         dir
+    }
+
+    #[gpui_kit::test]
+    fn proyeccion_lee_borrador_y_sigue_pestana_sin_escribir(cx: &mut TestAppContext) {
+        let dir = boveda();
+        cx.update(|cx| {
+            ui_kit::init(cx);
+            init(cx);
+        });
+        let mut shell = None;
+        let handle = cx.open_window(size(px(1000.), px(700.)), |window, cx| {
+            let view = cx.new(|cx| Shell::new(Some(dir.clone()), window, cx));
+            shell = Some(view.clone());
+            Root::new(view, window, cx)
+        });
+        let shell = shell.unwrap();
+        cx.update_window(handle.into(), |_, window, cx| {
+            shell.update(cx, |s, cx| s.open_doc("clases/fisica.md", window, cx));
+            window.render_frame(cx);
+            assert!(shell.read(cx).proyeccion.is_none());
+            window.click("editor", cx);
+            window.press("ctrl-home", cx);
+            window.input("Borrador: ", cx);
+            shell.update(cx, |s, cx| s.proyectar_editor(cx));
+            window.render_frame(cx);
+            let lectura = window
+                .find("proyeccion-documento")
+                .label()
+                .unwrap_or_default()
+                .to_string();
+            assert!(lectura.contains("Borrador: Ondas"), "{lectura}");
+            let otro = shell
+                .read(cx)
+                .ctx
+                .workspace
+                .vault
+                .as_ref()
+                .unwrap()
+                .files()
+                .into_iter()
+                .find(|n| n != "clases/fisica.md")
+                .unwrap();
+            shell.update(cx, |s, cx| s.open_doc(&otro, window, cx));
+            assert!(
+                !shell
+                    .read(cx)
+                    .proyeccion
+                    .as_ref()
+                    .unwrap()
+                    .contains("Borrador: Ondas")
+            );
+            shell.update(cx, |s, cx| s.open_doc("clases/fisica.md", window, cx));
+            assert!(
+                shell
+                    .read(cx)
+                    .proyeccion
+                    .as_ref()
+                    .unwrap()
+                    .contains("Borrador: Ondas")
+            );
+            assert!(shell.read(cx).ctx.workspace.active_tab().unwrap().dirty());
+        })
+        .unwrap();
+        assert!(
+            !std::fs::read_to_string(dir.join("clases/fisica.md"))
+                .unwrap()
+                .contains("Borrador")
+        );
+        std::fs::remove_dir_all(dir).unwrap();
     }
 
     #[gpui_kit::test]
