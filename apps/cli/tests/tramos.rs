@@ -65,3 +65,32 @@ fn cli_conserva_los_ids_al_proyectar_un_documento_json() {
     );
     assert_eq!(primera, tramos(&archivo.0, true));
 }
+
+#[test]
+fn cli_previsualiza_la_edicion_de_un_tramo_del_corpus_sin_sobrescribirlo() {
+    let md = include_str!("../../../corpus/sintetico/edicion-portable.md");
+    let archivo = escribir(md, "md");
+    let antes = "Tramo editable con café, café, 日本語 y 🧪.";
+    let despues = "Segundo tramo con 🛶 y café.";
+    let out = Command::new(env!("CARGO_BIN_EXE_sutrela"))
+        .arg("editar-tramo")
+        .arg(&archivo.0)
+        .args(["--linea", "1", "--esperado", antes, "--nuevo", despues])
+        .output()
+        .unwrap();
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    assert_eq!(out.stdout, md.replace(antes, despues).as_bytes());
+    let invalida = Command::new(env!("CARGO_BIN_EXE_sutrela"))
+        .arg("editar-tramo")
+        .arg(&archivo.0)
+        .args(["--linea", "999", "--esperado", antes, "--nuevo", despues])
+        .output()
+        .unwrap();
+    assert!(!invalida.status.success());
+    assert!(invalida.stdout.is_empty());
+    assert_eq!(std::fs::read(&archivo.0).unwrap(), md.as_bytes());
+}

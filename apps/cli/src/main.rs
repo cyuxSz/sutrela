@@ -30,6 +30,24 @@ enum Cmd {
         #[arg(long)]
         documento_json: bool,
     },
+    /// Previsualiza en stdout un cambio de párrafo plano; nunca sobrescribe el archivo.
+    EditarTramo {
+        file: PathBuf,
+        /// Índice del tramo de texto, desde cero.
+        #[arg(long, default_value_t = 0)]
+        tramo: usize,
+        /// Índice del trozo dentro del tramo, desde cero.
+        #[arg(long, default_value_t = 0)]
+        trozo: usize,
+        /// Índice de la línea proyectada dentro del trozo, desde cero.
+        #[arg(long)]
+        linea: usize,
+        /// Texto completo que el editor leyó antes del cambio.
+        #[arg(long)]
+        esperado: String,
+        #[arg(long)]
+        nuevo: String,
+    },
     /// Exporta un `.md` a otro formato.
     Export {
         file: PathBuf,
@@ -153,6 +171,37 @@ fn main() -> anyhow::Result<()> {
                 "{}",
                 serde_json::to_string_pretty(&sutrela_app::tramos::proyectar(&doc))?
             );
+        }
+        Cmd::EditarTramo {
+            file,
+            tramo,
+            trozo,
+            linea,
+            esperado,
+            nuevo,
+        } => {
+            use std::io::Write;
+            use sutrela_app::tramos::{Region, proyectar};
+            let mut p = sutrela_md::parse(&std::fs::read_to_string(&file)?);
+            // Los IDs pertenecen a esta lectura. No usar offsets de la proyección en el archivo.
+            let mapa = proyectar(&p.doc);
+            let id = mapa
+                .regiones
+                .iter()
+                .find_map(|r| match r {
+                    Region::Texto {
+                        tramo: t,
+                        trozo: k,
+                        lineas,
+                        ..
+                    } if (*t, *k) == (tramo, trozo) => lineas.get(linea).map(|l| l.bloque),
+                    _ => None,
+                })
+                .context("no existe la línea de prosa solicitada")?;
+            let salida = p
+                .editar_parrafo(id, &esperado, &nuevo)
+                .map_err(anyhow::Error::msg)?;
+            std::io::stdout().lock().write_all(salida.as_bytes())?;
         }
         Cmd::Export { file, to, out } => {
             let src = std::fs::read_to_string(&file)?;
