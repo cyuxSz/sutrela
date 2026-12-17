@@ -4,6 +4,7 @@
 //! escritorio (`ui/*`), la CLI, el móvil (FFI) y las pruebas usan exactamente este código.
 
 pub mod command;
+pub mod tramos;
 pub mod workspace;
 
 pub use command::{AppCtx, Command, CommandRegistry, Outcome};
