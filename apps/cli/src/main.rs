@@ -23,6 +23,13 @@ enum Cmd {
     Check { path: PathBuf },
     /// Muestra el documento por bloques de un `.md` como JSON.
     Blocks { file: PathBuf },
+    /// Proyecta la prosa continua y sus IDs de bloque sin modificar el archivo.
+    Tramos {
+        file: PathBuf,
+        /// Lee el documento de intercambio JSON en vez de regenerar IDs desde Markdown.
+        #[arg(long)]
+        documento_json: bool,
+    },
     /// Exporta un `.md` a otro formato.
     Export {
         file: PathBuf,
@@ -129,6 +136,22 @@ fn main() -> anyhow::Result<()> {
             println!(
                 "{}",
                 serde_json::to_string_pretty(&sutrela_md::parse(&src).doc)?
+            );
+        }
+        Cmd::Tramos {
+            file,
+            documento_json,
+        } => {
+            let src = std::fs::read_to_string(&file)
+                .with_context(|| format!("leyendo {}", file.display()))?;
+            let doc = if documento_json {
+                serde_json::from_str(&src).context("documento JSON inválido")?
+            } else {
+                sutrela_md::parse(&src).doc
+            };
+            println!(
+                "{}",
+                serde_json::to_string_pretty(&sutrela_app::tramos::proyectar(&doc))?
             );
         }
         Cmd::Export { file, to, out } => {

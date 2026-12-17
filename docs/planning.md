@@ -130,6 +130,14 @@ Tamaño relativo de cada lote: **S** pequeño, **M** mediano, **L** grande, **XL
   - el IME funciona en español, japonés y chino;
   - las pruebas de interacción (selección y portapapeles) pasan.
 
+**Primer corte L6:** proyección de solo lectura en `sutrela-app::tramos`. Agrupa la prosa,
+separa bloques ricos y divide los tramos en trozos de hasta 256 líneas lógicas. Cada línea
+conserva su ID de bloque, profundidad y rango en bytes UTF-8 dentro del trozo. Se puede
+inspeccionar con `cargo run -p sutrela-cli -- tramos archivo.md`; con `--documento-json`
+usa los IDs del documento de intercambio, sin reimportar Markdown. No escribe archivos ni
+reemplaza el editor provisional. Falta conectar la proyección a GPUI y Loro, edición estructural,
+selección entre trozos, portapapeles, IME y mediciones de aceptación.
+
 **L7. Editor II: bloques ricos dentro del editor combinado**
 - Contenido:
   - bloques: títulos, listas, tareas, citas, avisos y separadores;
