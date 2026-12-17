@@ -56,7 +56,8 @@ impl Parsed {
     /// Guarda `doc` reutilizando el texto original de los bloques sin cambios.
     ///
     /// `doc` normalmente es `self.doc` editado. Bloques nuevos o modificados se regeneran con
-    /// [`render_block`]; los separadores entre dos bloques originales consecutivos se conservan.
+    /// [`render_block`]. Los separadores originales se conservan entre bloques que mantienen tipo
+    /// y posición relativa, aunque cambie su contenido.
     pub fn write(&self, doc: &Document) -> String {
         let mut out = String::with_capacity(self.source.len() + 64);
         match &self.frontmatter {
@@ -73,25 +74,27 @@ impl Parsed {
         let mut prev_block: Option<&Block> = None;
         let mut list = render::ListState::default();
         for (i, block) in doc.blocks.iter().enumerate() {
-            let orig = self
+            // Los separadores no son solo blancos: también contienen definiciones de
+            // referencias sin nodo propio. No confundir un bloque editado con uno nuevo.
+            let same_kind = self
                 .index
                 .get(&block.id)
                 .copied()
-                .filter(|&k| self.originals[k].block == *block);
+                .filter(|&k| self.originals[k].block.kind == block.kind);
             // Separador.
             if i == 0 {
-                if orig == Some(0) || (orig.is_some() && self.frontmatter.is_some()) {
+                if same_kind == Some(0) || (same_kind.is_some() && self.frontmatter.is_some()) {
                     out.push_str(&self.prefix);
                 }
             } else {
-                match (prev_original, orig) {
+                match (prev_original, same_kind) {
                     (Some(p), Some(k)) if k == p + 1 => out.push_str(&self.originals[p].gap),
                     _ => out.push_str(render::separator(prev_block.unwrap(), block)),
                 }
             }
             // Bloque.
             let marker = list.next(prev_block, block);
-            match orig {
+            match same_kind.filter(|&k| self.originals[k].block == *block) {
                 Some(k) => out.push_str(&self.originals[k].text),
                 None => out.push_str(&render::render_top_at(
                     block,
@@ -99,7 +102,7 @@ impl Parsed {
                     i == 0 && doc.properties.is_empty(),
                 )),
             }
-            prev_original = orig;
+            prev_original = same_kind;
             prev_block = Some(block);
         }
         if doc.blocks.is_empty() && self.originals.is_empty() {

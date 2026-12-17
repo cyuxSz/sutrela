@@ -290,3 +290,61 @@ fn notas_al_pie_conservan_su_posicion() {
         BlockKind::Heading { level: 2 }
     ));
 }
+
+#[test]
+fn corpus_portable_conserva_bytes_fuera_del_bloque_editado() {
+    let muestra = include_str!("../../../corpus/sintetico/edicion-portable.md");
+    let ediciones = [
+        ("# Título método", "# Título revisado", "Título revisado"),
+        (
+            "Tramo editable con café, café, 日本語 y 🧪.",
+            "Prosa revisada con caña, ñ, 新しい y 🧪.",
+            "Prosa revisada con caña, ñ, 新しい y 🧪.",
+        ),
+        ("Epílogo útil.", "Epílogo revisado.", "Epílogo revisado."),
+    ];
+    for eol in ["\n", "\r\n"] {
+        let original = format!("{muestra}\n \t\n\n").replace('\n', eol);
+        let p = parse(&original);
+        assert_eq!(p.write(&p.doc).as_bytes(), original.as_bytes());
+        assert!(
+            p.doc
+                .blocks
+                .iter()
+                .any(|b| matches!(b.kind, BlockKind::Table { .. }))
+        );
+        assert!(
+            p.doc
+                .blocks
+                .iter()
+                .any(|b| matches!(b.kind, BlockKind::Raw { .. }))
+        );
+
+        for (antes, despues, nuevo_texto) in ediciones {
+            let mut doc = p.doc.clone();
+            let texto = antes.trim_start_matches("# ");
+            let coincidencias: Vec<_> = doc
+                .blocks
+                .iter_mut()
+                .filter(|b| b.content == vec![Inline::text(texto)])
+                .collect();
+            assert_eq!(coincidencias.len(), 1, "{antes} debe ser un bloque real");
+            let bloque = coincidencias.into_iter().next().unwrap();
+            bloque.content = vec![Inline::text(nuevo_texto)];
+            let esperado = original.replacen(antes, despues, 1);
+            let guardado = p.write(&doc);
+            assert_eq!(guardado, esperado, "editando {antes} con {eol:?}");
+            assert_eq!(shape(&parse(&guardado).doc), shape(&doc));
+        }
+    }
+}
+
+#[test]
+fn cambiar_de_tipo_usa_un_separador_estructural_seguro() {
+    let p = parse("- A\n- B\n");
+    let mut doc = p.doc.clone();
+    doc.blocks[1].kind = BlockKind::Paragraph;
+    let guardado = p.write(&doc);
+    assert_eq!(guardado, "- A\n\nB\n");
+    assert_eq!(shape(&parse(&guardado).doc), shape(&doc));
+}
