@@ -7,7 +7,8 @@
 //! Si el proveedor `Assets` los tiene, el paquete incluye archivos locales referenciados por
 //! bloques de imagen. Conserva el Markdown incluso si la ruta es remota, ambigua o falta el
 //! archivo. Este primer corte admite rutas relativas ASCII con `/`, letras, cifras, espacios
-//! (o `%20`), puntos internos, guiones y subrayados. No resuelve imágenes en línea ni escenas.
+//! (o `%20`), puntos internos, guiones y subrayados (hasta 255 bytes por componente).
+//! No resuelve imágenes en línea ni escenas ni fija un límite para la ruta completa.
 //! El exportador no lee disco ni red; la CLI todavía usa `NoAssets`.
 
 use std::collections::{BTreeSet, HashSet};
@@ -57,6 +58,7 @@ fn ruta_portable(destino: &str) -> Option<String> {
 
 fn nombre_portable(nombre: &str) -> bool {
     if nombre.is_empty()
+        || nombre.len() > 255
         || nombre.starts_with(['.', ' '])
         || nombre.ends_with(['.', ' '])
         || !nombre
@@ -118,12 +120,12 @@ mod tests {
     }
 
     #[derive(Default)]
-    struct Memoria {
-        archivos: BTreeMap<&'static str, Vec<u8>>,
+    struct Memoria<'a> {
+        archivos: BTreeMap<&'a str, Vec<u8>>,
         consultas: RefCell<Vec<String>>,
     }
 
-    impl Assets for Memoria {
+    impl Assets for Memoria<'_> {
         fn get(&self, ruta: &str) -> Option<Vec<u8>> {
             self.consultas.borrow_mut().push(ruta.to_string());
             self.archivos.get(ruta).cloned()
@@ -210,5 +212,38 @@ mod tests {
         assert_eq!(salida.files["img/correcta.png"], [9]);
         assert_eq!(salida.files.len(), 2);
         assert_eq!(memoria.consultas.take(), ["img/correcta.png"]);
+    }
+
+    #[test]
+    fn limita_cada_componente_a_255_bytes_sin_tocar_el_markdown() {
+        let valido = format!("img/{}.png", "a".repeat(251));
+        let archivo_largo = format!("img/{}.png", "b".repeat(252));
+        let carpeta_larga = format!("{}/foto.png", "c".repeat(256));
+        let rutas = [
+            valido.as_str(),
+            archivo_largo.as_str(),
+            carpeta_larga.as_str(),
+        ];
+        let mut doc = Document::new();
+        for src in rutas {
+            doc.blocks.push(sutrela_model::Block::new(
+                BlockKind::Image {
+                    src: src.to_string(),
+                    alt: "Figura".to_string(),
+                    title: None,
+                },
+                "",
+            ));
+        }
+        let memoria = Memoria {
+            archivos: rutas.into_iter().map(|ruta| (ruta, vec![7])).collect(),
+            ..Memoria::default()
+        };
+        let salida = MdGithub.export(&doc, "nota", &memoria).unwrap();
+        let salida_basica = MdGithub.export(&doc, "nota", &NoAssets).unwrap();
+        assert_eq!(salida.files["nota.md"], salida_basica.files["nota.md"]);
+        assert_eq!(salida.files[&valido], [7]);
+        assert_eq!(salida.files.len(), 2);
+        assert_eq!(memoria.consultas.take(), [valido]);
     }
 }
