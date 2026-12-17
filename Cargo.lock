@@ -7646,6 +7646,7 @@ dependencies = [
  "gpui-kit",
  "serde_json",
  "sutrela-app",
+ "sutrela-md",
  "sutrela-store",
  "ui-kit",
 ]
