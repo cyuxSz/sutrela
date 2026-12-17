@@ -132,6 +132,7 @@ impl Shell {
     }
 
     fn open_vault(&mut self, path: PathBuf, window: &mut Window, cx: &mut Context<Self>) {
+        self.sync_editor(cx);
         let t = Instant::now();
         let Some(info) = self.run("vault.open", json!({ "path": path }), cx) else {
             return;
@@ -355,10 +356,11 @@ impl Shell {
             }
             PaletteAction::Open(path) => self.open_doc(&path, window, cx),
             PaletteAction::Run(id) => {
+                self.sync_editor(cx);
                 if let Some(out) = self.run(&id, json!({}), cx) {
                     self.status = format!("{id} → {out}").into();
+                    self.show_active(window, cx);
                 }
-                self.show_active(window, cx);
             }
         }
     }
@@ -529,6 +531,7 @@ mod tests {
     #[gpui_kit::test]
     fn abrir_escribir_guardar_y_cerrar(cx: &mut TestAppContext) {
         let dir = boveda();
+        let siguiente = boveda();
         cx.update(|cx| {
             ui_kit::init(cx);
             init(cx);
@@ -554,6 +557,24 @@ mod tests {
             window.click("editor", cx);
             window.press("ctrl-end", cx);
             window.input("y luz", cx);
+            window.press("ctrl-w", cx);
+            window.render_frame(cx);
+            let estado = window
+                .find("estado")
+                .label()
+                .unwrap_or_default()
+                .to_string();
+            assert!(estado.contains("antes de cerrar"), "{estado}");
+            assert!(shell.read(cx).ctx.workspace.active_tab().unwrap().dirty());
+            shell.update(cx, |s, cx| s.open_vault(siguiente.clone(), window, cx));
+            window.render_frame(cx);
+            let estado = window
+                .find("estado")
+                .label()
+                .unwrap_or_default()
+                .to_string();
+            assert!(estado.contains("antes de cambiar de bóveda"), "{estado}");
+            assert!(shell.read(cx).editor.read(cx).value().ends_with("y luz"));
             window.press("ctrl-s", cx);
             let estado = window
                 .find("estado")
@@ -575,5 +596,6 @@ y luz"
         .unwrap();
         cx.update(|cx| assert!(shell.read(cx).ctx.workspace.tabs.is_empty()));
         std::fs::remove_dir_all(dir).unwrap();
+        std::fs::remove_dir_all(siguiente).unwrap();
     }
 }

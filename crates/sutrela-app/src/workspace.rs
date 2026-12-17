@@ -95,15 +95,22 @@ pub struct VaultInfo {
     pub files: usize,
 }
 
-/// `vault.open`: abre una carpeta como bóveda (cierra las pestañas de la anterior).
+/// `vault.open`: abre una carpeta como bóveda si no hay cambios pendientes.
 pub struct VaultOpen;
 impl Command for VaultOpen {
     const ID: &'static str = "vault.open";
     const TITLE: &'static str = "Abrir bóveda";
-    const DESCRIPTION: &'static str = "Abre una carpeta de documentos como bóveda.";
+    const DESCRIPTION: &'static str =
+        "Abre una carpeta como bóveda cuando no quedan cambios sin guardar.";
     type Args = PathArg;
     type Out = VaultInfo;
     fn run(ctx: &mut AppCtx, a: PathArg) -> Result<VaultInfo> {
+        if let Some(tab) = ctx.workspace.tabs.iter().find(|tab| tab.dirty()) {
+            return Err(CommandError::Failed(format!(
+                "Guarda «{}» antes de cambiar de bóveda.",
+                tab.path
+            )));
+        }
         let vault = Vault::open(&a.path).map_err(io)?;
         let info = VaultInfo {
             name: vault.name(),
@@ -212,12 +219,13 @@ impl Command for TabActivate {
     }
 }
 
-/// `tab.close`: cierra una pestaña (por defecto, la activa). No guarda.
+/// `tab.close`: cierra una pestaña (por defecto, la activa) si no tiene cambios pendientes.
 pub struct TabClose;
 impl Command for TabClose {
     const ID: &'static str = "tab.close";
     const TITLE: &'static str = "Cerrar pestaña";
-    const DESCRIPTION: &'static str = "Cierra la pestaña activa o la indicada, sin guardar.";
+    const DESCRIPTION: &'static str =
+        "Cierra la pestaña activa o la indicada si no tiene cambios sin guardar.";
     type Args = IndexArg;
     type Out = Option<usize>;
     fn run(ctx: &mut AppCtx, a: IndexArg) -> Result<Option<usize>> {
@@ -225,6 +233,12 @@ impl Command for TabClose {
         let i = a.index.unwrap_or(ws.active_index()?);
         if i >= ws.tabs.len() {
             return Err(CommandError::Failed(format!("no existe la pestaña {i}")));
+        }
+        if ws.tabs[i].dirty() {
+            return Err(CommandError::Failed(format!(
+                "Guarda «{}» antes de cerrar su pestaña.",
+                ws.tabs[i].path
+            )));
         }
         ws.tabs.remove(i);
         ws.active = match ws.active {
@@ -329,6 +343,48 @@ mod tests {
                 .is_err()
         );
         std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn cambiar_boveda_y_cerrar_no_descartan_texto_sin_guardar() {
+        let dir = vault_temporal();
+        let siguiente = vault_temporal();
+        let reg = crate::registry();
+        let mut ctx = AppCtx::default();
+        let abrir = |dir: &std::path::Path| json!({"path": dir.to_string_lossy()});
+
+        reg.run(&mut ctx, "vault.open", abrir(&dir)).unwrap();
+        reg.run(&mut ctx, "doc.open", json!({"path": "a.md"}))
+            .unwrap();
+        reg.run(&mut ctx, "doc.set_text", json!({"text": "borrador\n"}))
+            .unwrap();
+        assert!(reg.run(&mut ctx, "tab.close", json!({})).is_err());
+        reg.run(&mut ctx, "doc.open", json!({"path": "notas/b.md"}))
+            .unwrap();
+        assert!(reg.run(&mut ctx, "tab.close", json!({"index": 0})).is_err());
+        assert!(reg.run(&mut ctx, "vault.open", abrir(&siguiente)).is_err());
+        assert_eq!(ctx.workspace.tabs.len(), 2);
+        assert_eq!(ctx.workspace.active_tab().unwrap().path, "notas/b.md");
+        assert_eq!(ctx.workspace.tabs[0].text, "borrador\n");
+        assert!(ctx.workspace.tabs[0].dirty());
+        assert_eq!(std::fs::read_to_string(dir.join("a.md")).unwrap(), "# A\n");
+        assert_eq!(
+            std::fs::read_to_string(siguiente.join("a.md")).unwrap(),
+            "# A\n"
+        );
+
+        reg.run(&mut ctx, "tab.activate", json!({"index": 0}))
+            .unwrap();
+        assert_eq!(reg.run(&mut ctx, "doc.save", json!({})).unwrap(), true);
+        reg.run(&mut ctx, "tab.close", json!({})).unwrap();
+        reg.run(&mut ctx, "vault.open", abrir(&siguiente)).unwrap();
+        assert!(ctx.workspace.tabs.is_empty());
+        assert_eq!(
+            std::fs::read_to_string(dir.join("a.md")).unwrap(),
+            "borrador\n"
+        );
+        std::fs::remove_dir_all(dir).unwrap();
+        std::fs::remove_dir_all(siguiente).unwrap();
     }
 
     #[test]
