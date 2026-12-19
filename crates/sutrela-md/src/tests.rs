@@ -348,3 +348,99 @@ fn cambiar_de_tipo_usa_un_separador_estructural_seguro() {
     assert_eq!(guardado, "- A\n\nB\n");
     assert_eq!(shape(&parse(&guardado).doc), shape(&doc));
 }
+
+#[test]
+fn cambiar_payload_no_borra_la_definicion_entre_bloques() {
+    let antes = "Lee [la guía][g].\n\n[g]: ./guia.md\n\n";
+    for (bloque, esperado) in [
+        ("~~~rust\nlet x = 1;\n~~~\n", "let x = 2;"),
+        ("## Capítulo\n", "### Capítulo"),
+    ] {
+        for eol in ["\n", "\r\n"] {
+            let fuente = format!("{antes}{bloque}").replace('\n', eol);
+            let p = parse(&fuente);
+            let mut doc = p.doc.clone();
+            assert_eq!(doc.blocks.len(), 2);
+            match &mut doc.blocks[1].kind {
+                BlockKind::Code { code, .. } => *code = code.replace("= 1;", "= 2;"),
+                BlockKind::Heading { level } => *level = 3,
+                tipo => panic!("se esperaba código o título, no {tipo:?}"),
+            }
+            let guardado = p.write(&doc);
+            assert!(
+                guardado.starts_with(&antes.replace('\n', eol)),
+                "{guardado:?}"
+            );
+            assert!(guardado.contains(esperado), "{guardado:?}");
+            assert_eq!(shape(&parse(&guardado).doc), shape(&doc));
+        }
+    }
+}
+
+#[test]
+fn cambiar_estado_de_tarea_mantiene_lista_y_separador() {
+    let fuente = "- [ ] Leer\r\n- [x] Escribir\r\n";
+    let p = parse(fuente);
+    let mut doc = p.doc.clone();
+    let BlockKind::TaskItem { checked } = &mut doc.blocks[0].kind else {
+        panic!("se esperaba un bloque de tarea");
+    };
+    *checked = true;
+    let guardado = p.write(&doc);
+    assert_eq!(guardado, "- [x] Leer\r\n- [x] Escribir\r\n");
+    assert_eq!(shape(&parse(&guardado).doc), shape(&doc));
+}
+
+#[test]
+fn editar_cita_no_absorbe_el_parrafo_siguiente() {
+    for eol in ["\n", "\r\n"] {
+        for (fuente, esperado) in [
+            (
+                "> Nota original.\n>\nPárrafo aparte.\n",
+                "> Editada.\n\nPárrafo aparte.\n",
+            ),
+            (
+                "> Nota original.\n \t\nPárrafo aparte.\n",
+                "> Editada.\n \t\nPárrafo aparte.\n",
+            ),
+        ] {
+            let fuente = fuente.replace('\n', eol);
+            let p = parse(&fuente);
+            assert_eq!(p.write(&p.doc), fuente);
+            let mut doc = p.doc.clone();
+            assert_eq!(doc.blocks.len(), 2);
+            assert!(matches!(doc.blocks[0].kind, BlockKind::Quote));
+            assert!(matches!(doc.blocks[1].kind, BlockKind::Paragraph));
+            doc.blocks[0].content = vec![Inline::text("Editada.")];
+            let guardado = p.write(&doc);
+            assert_eq!(guardado, esperado.replace('\n', eol));
+            assert_eq!(shape(&parse(&guardado).doc), shape(&doc));
+        }
+    }
+}
+
+#[test]
+fn editar_alerta_conserva_referencias_y_parrafo_separado() {
+    for eol in ["\n", "\r\n"] {
+        let fuente = concat!(
+            "Leer [la guía][g] y [las notas][n].\n\n",
+            "[g]: ./guia.md\n[n]: ./notas.md\n\n",
+            "> [!NOTE]\n> Revisar.\n>\nPárrafo independiente.\n",
+        )
+        .replace('\n', eol);
+        let p = parse(&fuente);
+        let mut doc = p.doc.clone();
+        assert_eq!(doc.blocks.len(), 3);
+        let BlockKind::Callout { callout } = &mut doc.blocks[1].kind else {
+            panic!("se esperaba una alerta");
+        };
+        *callout = CalloutKind::Warning;
+        let guardado = p.write(&doc);
+        assert!(guardado.starts_with(fuente.split('>').next().unwrap()));
+        assert!(guardado.ends_with(&format!("{eol}{eol}Párrafo independiente.{eol}")));
+        assert!(guardado.contains("[!WARNING]"));
+        let reabierto = parse(&guardado);
+        assert_eq!(shape(&reabierto.doc), shape(&doc));
+        assert_eq!(reabierto.write(&reabierto.doc), guardado);
+    }
+}
