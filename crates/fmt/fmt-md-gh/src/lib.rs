@@ -84,21 +84,32 @@ fn nombre_portable(nombre: &str) -> bool {
 /// Reserva el Markdown y omite ambas rutas si su coexistencia depende de las mayúsculas
 /// o si una tendría que ser un archivo y una carpeta a la vez.
 fn rutas_en_conflicto(rutas: &BTreeSet<String>, markdown: &str) -> HashSet<String> {
-    let mut vistas = HashSet::from([markdown.to_uppercase()]);
+    // Con el separador final, un archivo es prefijo exacto solo de sí mismo y de sus
+    // descendientes. En orden léxico todos ellos forman un único grupo contiguo.
+    let mut claves: Vec<_> = rutas
+        .iter()
+        .map(String::as_str)
+        .chain([markdown])
+        .map(|ruta| {
+            let mut clave = ruta.to_uppercase();
+            clave.push('/');
+            clave
+        })
+        .collect();
+    claves.sort_unstable();
+
     let mut reservadas = HashSet::new();
-    for ruta in rutas {
-        let clave = ruta.to_uppercase();
-        if !vistas.insert(clave.clone()) {
-            reservadas.insert(clave);
+    let mut grupo: Option<&str> = None;
+    for (i, clave) in claves.iter().enumerate() {
+        if !grupo.is_some_and(|raiz| clave.starts_with(raiz)) {
+            grupo = claves
+                .get(i + 1)
+                .filter(|siguiente| siguiente.starts_with(clave.as_str()))
+                .map(|_| clave.as_str());
         }
-    }
-    for ruta in &vistas {
-        for (pos, _) in ruta.match_indices('/') {
-            let superior = &ruta[..pos];
-            if vistas.contains(superior) {
-                reservadas.insert(superior.to_string());
-                reservadas.insert(ruta.clone());
-            }
+        if grupo.is_some() {
+            // Quitar únicamente el separador que añadimos arriba.
+            reservadas.insert(clave[..clave.len() - 1].to_owned());
         }
     }
     reservadas
@@ -215,6 +226,40 @@ mod tests {
     }
 
     #[test]
+    fn agrupa_duplicados_y_ancestros_sin_confundir_prefijos_de_nombre() {
+        let rutas = [
+            "img",
+            "img-2",
+            "IMG/sub",
+            "img/sub/Fig.png",
+            "img/sub/otro.png",
+            "img2/sub/Fig.png",
+            "fig.png",
+            "FIG.PNG",
+            "fig.png2",
+            "nota.md/portada.png",
+        ]
+        .map(String::from)
+        .into_iter()
+        .collect();
+        assert_eq!(
+            rutas_en_conflicto(&rutas, "nota.md"),
+            [
+                "IMG",
+                "IMG/SUB",
+                "IMG/SUB/FIG.PNG",
+                "IMG/SUB/OTRO.PNG",
+                "FIG.PNG",
+                "NOTA.MD",
+                "NOTA.MD/PORTADA.PNG",
+            ]
+            .map(String::from)
+            .into_iter()
+            .collect()
+        );
+    }
+
+    #[test]
     fn limita_cada_componente_a_255_bytes_sin_tocar_el_markdown() {
         let valido = format!("img/{}.png", "a".repeat(251));
         let archivo_largo = format!("img/{}.png", "b".repeat(252));
@@ -245,5 +290,109 @@ mod tests {
         assert_eq!(salida.files[&valido], [7]);
         assert_eq!(salida.files.len(), 2);
         assert_eq!(memoria.consultas.take(), [valido]);
+    }
+
+    #[test]
+    fn respeta_los_limites_de_componente_y_la_politica_unicode() {
+        // No normalizamos: ni unimos formas canónicas ni ampliamos los nombres de adjunto.
+        for ruta in ["Straße.png", "é.png", "e\u{301}.png"] {
+            assert_eq!(ruta_portable(ruta), None);
+        }
+        let rutas = [
+            "STRASSE.MD",
+            "strasse.md/fig.png",
+            "café",
+            "cafe\u{301}/nota.png",
+        ]
+        .map(String::from)
+        .into_iter()
+        .collect();
+        assert_eq!(
+            rutas_en_conflicto(&rutas, "Straße.md"),
+            ["STRASSE.MD", "STRASSE.MD/FIG.PNG"]
+                .map(String::from)
+                .into_iter()
+                .collect()
+        );
+
+        let prefijo = vec!["nivel"; 64].join("/");
+        let hija = format!("{prefijo}/foto.png");
+        let parecida = format!("{prefijo}-2/foto.png");
+        let rutas = [prefijo.clone(), hija.clone(), parecida]
+            .into_iter()
+            .collect();
+        assert_eq!(
+            rutas_en_conflicto(&rutas, "nota.md"),
+            [prefijo.to_uppercase(), hija.to_uppercase()]
+                .into_iter()
+                .collect()
+        );
+    }
+
+    #[test]
+    fn la_agrupacion_coincide_con_la_comparacion_por_pares() {
+        // Oráculo deliberadamente sencillo, independiente del orden y del agrupamiento.
+        // Dos destinos se pisan si son iguales o si uno es una carpeta del otro.
+        let opciones = [
+            "img",
+            "IMG/icono",
+            "img-2",
+            "img2",
+            "STRASSE.md",
+            "strasse.md/i",
+            "café",
+            "cafe\u{301}/fig",
+            "Σ/fig",
+            "ς",
+            "ß",
+            "SS",
+            "ss/a",
+        ];
+        for mascara in 0..(1usize << opciones.len()) {
+            let rutas: BTreeSet<String> = opciones
+                .iter()
+                .enumerate()
+                .filter(|(i, _)| mascara & (1 << i) != 0)
+                .map(|(_, ruta)| (*ruta).to_owned())
+                .collect();
+            let claves: Vec<String> = rutas
+                .iter()
+                .map(String::as_str)
+                .chain(["Straße.md"])
+                .map(str::to_uppercase)
+                .collect();
+            let mut esperadas = HashSet::new();
+            for (i, a) in claves.iter().enumerate() {
+                for b in &claves[i + 1..] {
+                    let descendiente =
+                        |x: &str, y: &str| x.strip_prefix(y).is_some_and(|s| s.starts_with('/'));
+                    if a == b || descendiente(a, b) || descendiente(b, a) {
+                        esperadas.extend([a.clone(), b.clone()]);
+                    }
+                }
+            }
+            assert_eq!(
+                rutas_en_conflicto(&rutas, "Straße.md"),
+                esperadas,
+                "máscara {mascara}"
+            );
+        }
+    }
+
+    #[test]
+    fn el_nombre_unicode_del_documento_reserva_el_adjunto_ascii_equivalente() {
+        let doc = sutrela_md::parse("![Gemela](STRASSE.MD)\n\n![Correcta](img/si.png)\n").doc;
+        let memoria = Memoria {
+            archivos: BTreeMap::from([("STRASSE.MD", vec![1]), ("img/si.png", vec![2])]),
+            ..Memoria::default()
+        };
+        let salida = MdGithub.export(&doc, "Straße", &memoria).unwrap();
+        assert_eq!(memoria.consultas.take(), ["img/si.png"]);
+        assert_eq!(salida.files.len(), 2);
+        assert_eq!(salida.files["img/si.png"], [2]);
+        assert_eq!(
+            salida.files["Straße.md"],
+            sutrela_md::to_markdown(&doc).as_bytes()
+        );
     }
 }
