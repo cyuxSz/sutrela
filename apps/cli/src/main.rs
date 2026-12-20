@@ -33,7 +33,7 @@ enum Cmd {
         #[arg(short, long, default_value = "salida")]
         out: PathBuf,
     },
-    /// Mide memoria y tiempos del núcleo con un documento sintético.
+    /// Mide tiempos del núcleo y tamaño del Markdown con un documento sintético.
     Bench {
         /// Número de bloques.
         #[arg(long, default_value_t = 10_000)]
@@ -78,7 +78,7 @@ fn main() -> anyhow::Result<()> {
             println!("contrato v{}", sutrela_model::CONTRACT_VERSION);
         }
         Cmd::Commands => {
-            let reg = sutrela_app::CommandRegistry::new();
+            let reg = sutrela_app::registry();
             for c in reg.list() {
                 println!("{}\t{}", c.id, c.title);
             }
