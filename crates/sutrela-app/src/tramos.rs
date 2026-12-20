@@ -121,10 +121,10 @@ pub fn proyectar(doc: &Document) -> MapaEditor {
             continue;
         }
         pendientes.extend(b.children.iter().rev().map(|h| (h, profundidad + 1)));
-        if b.content.is_empty() && !b.children.is_empty() {
+        let plano = b.plain_text();
+        if plano.is_empty() && !b.children.is_empty() {
             continue;
         }
-        let plano = b.plain_text();
         let plano = if plano.contains("\r\n") {
             plano.replace("\r\n", "\n")
         } else {

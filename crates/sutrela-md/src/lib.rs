@@ -9,6 +9,7 @@
 //!
 //! Lo que no se modela se conserva literal como [`BlockKind::Raw`] o [`Inline::Raw`].
 
+mod edicion;
 mod parse;
 mod render;
 
