@@ -9,7 +9,6 @@ use std::rc::Rc;
 use std::time::Instant;
 
 use serde_json::{Value, json};
-use sutrela_app::tramos::{Region, proyectar};
 use sutrela_app::{AppCtx, CommandRegistry};
 use sutrela_store::Entry;
 use ui_kit::gpui_kit::component::{
@@ -207,30 +206,7 @@ impl Shell {
             self.proyeccion = None;
             return;
         };
-        let mapa = proyectar(&sutrela_md::parse(&tab.text).doc);
-        let muestra = match mapa.regiones.first() {
-            Some(Region::Texto { texto, lineas, .. }) => {
-                let linea: String = texto
-                    .split('\n')
-                    .next()
-                    .unwrap_or_default()
-                    .chars()
-                    .take(120)
-                    .collect();
-                let elipsis = if texto.chars().count() > linea.chars().count() {
-                    "…"
-                } else {
-                    ""
-                };
-                format!(
-                    "{} líneas en el primer trozo: {linea}{elipsis}",
-                    lineas.len()
-                )
-            }
-            Some(Region::Rico { .. }) => "La primera región es un bloque rico.".into(),
-            None => "El documento no tiene regiones.".into(),
-        };
-        self.proyeccion = Some(muestra.into());
+        self.proyeccion = Some(crate::proyeccion::muestra(&tab.text).into());
     }
 
     fn proyectar_editor(&mut self, cx: &mut Context<Self>) {
@@ -616,6 +592,8 @@ mod tests {
     #[gpui_kit::test]
     fn proyeccion_lee_borrador_y_sigue_pestana_sin_escribir(cx: &mut TestAppContext) {
         let dir = boveda();
+        let original = "Ondas\n\n```txt\ncontenido interno\n```\n\nEpílogo\n";
+        std::fs::write(dir.join("clases/fisica.md"), original).unwrap();
         cx.update(|cx| {
             ui_kit::init(cx);
             init(cx);
@@ -642,6 +620,12 @@ mod tests {
                 .unwrap_or_default()
                 .to_string();
             assert!(lectura.contains("Borrador: Ondas"), "{lectura}");
+            assert!(lectura.contains("Región 1 de 3"), "{lectura}");
+            assert!(!lectura.contains("contenido interno") && !lectura.contains("Epílogo"));
+            assert_eq!(
+                shell.read(cx).editor.read(cx).value().to_string(),
+                format!("Borrador: {original}")
+            );
             let otro = shell
                 .read(cx)
                 .ctx
@@ -674,10 +658,9 @@ mod tests {
             assert!(shell.read(cx).ctx.workspace.active_tab().unwrap().dirty());
         })
         .unwrap();
-        assert!(
-            !std::fs::read_to_string(dir.join("clases/fisica.md"))
-                .unwrap()
-                .contains("Borrador")
+        assert_eq!(
+            std::fs::read_to_string(dir.join("clases/fisica.md")).unwrap(),
+            original
         );
         std::fs::remove_dir_all(dir).unwrap();
     }
