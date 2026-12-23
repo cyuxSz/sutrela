@@ -37,6 +37,18 @@ pub enum StoreError {
 /// Resultado de la bóveda.
 pub type Result<T> = std::result::Result<T, StoreError>;
 
+/// Resultado al guardar una edición de un documento ya abierto.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[must_use = "el borrador solo se guardó si el resultado es Saved"]
+pub enum SaveOutcome {
+    /// El contenido coincidía con la versión leída y se guardó el borrador.
+    Saved,
+    /// Otra versión ocupa la ruta. No se escribió nada.
+    Changed,
+    /// Ya no existe el documento. No se volvió a crear.
+    Deleted,
+}
+
 /// Una bóveda abierta.
 #[derive(Debug, Clone)]
 pub struct Vault {
@@ -173,6 +185,32 @@ impl Vault {
         })
     }
 
+    /// Guarda solo si el archivo sigue igual a `original`, el texto al abrirlo (sin normalizar).
+    ///
+    /// Compara los bytes, no el tamaño ni la fecha. Ante un conflicto el llamador conserva
+    /// el borrador y puede ofrecer recargar o guardar otra copia. Los errores de E/S se propagan.
+    /// No bloquea otros procesos: no detecta escrituras entre la comparación y el renombrado.
+    pub fn write_if_unchanged(
+        &self,
+        rel: &str,
+        original: &str,
+        draft: &str,
+    ) -> Result<SaveOutcome> {
+        let path = self.resolve(rel)?;
+        match fs::read(path) {
+            Ok(actual) if actual != original.as_bytes() => Ok(SaveOutcome::Changed),
+            Ok(_) => {
+                self.write(rel, draft)?;
+                Ok(SaveOutcome::Saved)
+            }
+            Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(SaveOutcome::Deleted),
+            Err(source) => Err(StoreError::Io {
+                path: rel.into(),
+                source,
+            }),
+        }
+    }
+
     /// Escribe un documento de forma atómica (archivo temporal y renombrado).
     pub fn write(&self, rel: &str, text: &str) -> Result<()> {
         let path = self.resolve(rel)?;
@@ -235,6 +273,65 @@ mod tests {
         assert!(v.read("../fuera.md").is_err());
         assert!(v.write(".sutrela/x.md", "").is_err());
         assert!(v.resolve("").is_err());
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn guarda_solo_si_la_version_leida_sigue_en_disco() {
+        let root = temp();
+        let path = root.join("nota.md");
+        fs::write(&path, "uno\r\n").unwrap();
+        let v = Vault::open(&root).unwrap();
+        let base = v.read("nota.md").unwrap();
+        assert_eq!(
+            v.write_if_unchanged("nota.md", &base, "dos\n").unwrap(),
+            SaveOutcome::Saved
+        );
+        assert_eq!(fs::read(&path).unwrap(), b"dos\n");
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn conserva_cambios_externos_aun_si_tienen_el_mismo_largo() {
+        let root = temp();
+        let path = root.join("nota.md");
+        fs::write(&path, "base").unwrap();
+        let v = Vault::open(&root).unwrap();
+        let base = v.read("nota.md").unwrap();
+        for externo in [b"otro".as_slice(), &[0xff, 0, 4, 3]] {
+            fs::write(&path, externo).unwrap();
+            assert_eq!(
+                v.write_if_unchanged("nota.md", &base, "borrador").unwrap(),
+                SaveOutcome::Changed
+            );
+            assert_eq!(fs::read(&path).unwrap(), externo);
+        }
+        assert_eq!(fs::read_dir(&root).unwrap().count(), 1);
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn no_recrea_lo_que_se_elimino_ni_confunde_errores_con_conflictos() {
+        let root = temp();
+        let path = root.join("nota.md");
+        fs::write(&path, "base").unwrap();
+        let v = Vault::open(&root).unwrap();
+        let base = v.read("nota.md").unwrap();
+        fs::remove_file(&path).unwrap();
+        assert_eq!(
+            v.write_if_unchanged("nota.md", &base, "borrador").unwrap(),
+            SaveOutcome::Deleted
+        );
+        assert_eq!(fs::read_dir(&root).unwrap().count(), 0);
+        fs::create_dir(&path).unwrap();
+        assert!(matches!(
+            v.write_if_unchanged("nota.md", &base, "borrador"),
+            Err(StoreError::Io { .. })
+        ));
+        assert!(matches!(
+            v.write_if_unchanged("../fuera.md", &base, "borrador"),
+            Err(StoreError::OutsideVault(_))
+        ));
         fs::remove_dir_all(root).unwrap();
     }
 }

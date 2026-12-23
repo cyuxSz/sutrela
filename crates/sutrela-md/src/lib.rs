@@ -9,6 +9,7 @@
 //!
 //! Lo que no se modela se conserva literal como [`BlockKind::Raw`] o [`Inline::Raw`].
 
+mod edicion;
 mod parse;
 mod render;
 
@@ -16,8 +17,8 @@ pub use parse::parse;
 pub use render::{render_block, render_inlines, to_markdown};
 
 use indexmap::IndexMap;
-use std::collections::HashMap;
-use sutrela_model::{Block, BlockId, Document, Value};
+use std::{collections::HashMap, mem::discriminant};
+use sutrela_model::{Block, BlockId, BlockKind, Document, Value};
 
 /// Resultado de [`parse`]: el documento y lo necesario para guardarlo sin pérdidas.
 #[derive(Debug, Clone)]
@@ -56,7 +57,9 @@ impl Parsed {
     /// Guarda `doc` reutilizando el texto original de los bloques sin cambios.
     ///
     /// `doc` normalmente es `self.doc` editado. Bloques nuevos o modificados se regeneran con
-    /// [`render_block`]; los separadores entre dos bloques originales consecutivos se conservan.
+    /// [`render_block`]. Los separadores originales se conservan entre bloques que mantienen tipo
+    /// y posición relativa, aunque cambie su contenido. Si regenerar una cita elimina su
+    /// última línea de cita vacía, se añade la separación necesaria para no absorber el bloque siguiente.
     pub fn write(&self, doc: &Document) -> String {
         let mut out = String::with_capacity(self.source.len() + 64);
         match &self.frontmatter {
@@ -73,25 +76,42 @@ impl Parsed {
         let mut prev_block: Option<&Block> = None;
         let mut list = render::ListState::default();
         for (i, block) in doc.blocks.iter().enumerate() {
-            let orig = self
-                .index
-                .get(&block.id)
-                .copied()
-                .filter(|&k| self.originals[k].block == *block);
+            // Los separadores no son solo blancos: también contienen definiciones de
+            // referencias sin nodo propio. No confundir un bloque editado con uno nuevo.
+            let same_variant = self.index.get(&block.id).copied().filter(|&k| {
+                discriminant(&self.originals[k].block.kind) == discriminant(&block.kind)
+            });
             // Separador.
             if i == 0 {
-                if orig == Some(0) || (orig.is_some() && self.frontmatter.is_some()) {
+                if same_variant == Some(0) || (same_variant.is_some() && self.frontmatter.is_some())
+                {
                     out.push_str(&self.prefix);
                 }
             } else {
-                match (prev_original, orig) {
-                    (Some(p), Some(k)) if k == p + 1 => out.push_str(&self.originals[p].gap),
-                    _ => out.push_str(render::separator(prev_block.unwrap(), block)),
+                let previous = prev_block.unwrap();
+                match (prev_original, same_variant) {
+                    (Some(p), Some(k)) if k == p + 1 => {
+                        let original = &self.originals[p];
+                        // El renderizador puede quitar el > vacío final de una cita. Sin una línea
+                        // en blanco, la cita absorbería párrafos, imágenes o código sangrado.
+                        if matches!(previous.kind, BlockKind::Quote | BlockKind::Callout { .. })
+                            && original.block != *previous
+                            && !begins_with_blank_line(&original.gap)
+                        {
+                            out.push_str(if original.gap.starts_with("\r\n") {
+                                "\r\n"
+                            } else {
+                                "\n"
+                            });
+                        }
+                        out.push_str(&original.gap);
+                    }
+                    _ => out.push_str(render::separator(previous, block)),
                 }
             }
             // Bloque.
             let marker = list.next(prev_block, block);
-            match orig {
+            match same_variant.filter(|&k| self.originals[k].block == *block) {
                 Some(k) => out.push_str(&self.originals[k].text),
                 None => out.push_str(&render::render_top_at(
                     block,
@@ -99,7 +119,7 @@ impl Parsed {
                     i == 0 && doc.properties.is_empty(),
                 )),
             }
-            prev_original = orig;
+            prev_original = same_variant;
             prev_block = Some(block);
         }
         if doc.blocks.is_empty() && self.originals.is_empty() {
@@ -113,6 +133,14 @@ impl Parsed {
         }
         out
     }
+}
+
+/// La primera línea del hueco empieza al final del bloque anterior. La segunda debe terminar
+/// antes de que empiece el siguiente bloque y contener solo blancos para separarlos.
+fn begins_with_blank_line(gap: &str) -> bool {
+    gap.split_terminator('\n')
+        .nth(1)
+        .is_some_and(|line| line.trim_matches([' ', '\t', '\r']).is_empty())
 }
 
 #[cfg(test)]

@@ -69,6 +69,7 @@ pub struct Shell {
     palette_items: Vec<(SharedString, PaletteAction)>,
     /// Evita que `set_value` al cambiar de pestaña se tome como una edición.
     loading: bool,
+    proyeccion: Option<SharedString>,
     status: SharedString,
     focus: FocusHandle,
     _subs: Vec<Subscription>,
@@ -109,6 +110,7 @@ impl Shell {
             palette: cx.new(|cx| CommandState::new(window, cx)),
             palette_items: Vec::new(),
             loading: false,
+            proyeccion: None,
             status: "Sin bóveda: Ctrl+O para abrir una carpeta".into(),
             focus: cx.focus_handle(),
             _subs: subs,
@@ -132,6 +134,7 @@ impl Shell {
     }
 
     fn open_vault(&mut self, path: PathBuf, window: &mut Window, cx: &mut Context<Self>) {
+        self.sync_editor(cx);
         let t = Instant::now();
         let Some(info) = self.run("vault.open", json!({ "path": path }), cx) else {
             return;
@@ -191,7 +194,24 @@ impl Shell {
         self.editor
             .update(cx, |s, cx| s.set_value(text, window, cx));
         self.loading = false;
+        if self.proyeccion.is_some() {
+            self.actualizar_proyeccion();
+        }
         self.editor.read(cx).focus_handle(cx).focus(window, cx);
+        cx.notify();
+    }
+
+    fn actualizar_proyeccion(&mut self) {
+        let Some(tab) = self.ctx.workspace.active_tab() else {
+            self.proyeccion = None;
+            return;
+        };
+        self.proyeccion = Some(crate::proyeccion::muestra(&tab.text).into());
+    }
+
+    fn proyectar_editor(&mut self, cx: &mut Context<Self>) {
+        self.sync_editor(cx);
+        self.actualizar_proyeccion();
         cx.notify();
     }
 
@@ -354,11 +374,13 @@ impl Shell {
                 });
             }
             PaletteAction::Open(path) => self.open_doc(&path, window, cx),
+            PaletteAction::Run(id) if id == "doc.save" => self.save(&Save, window, cx),
             PaletteAction::Run(id) => {
+                self.sync_editor(cx);
                 if let Some(out) = self.run(&id, json!({}), cx) {
                     self.status = format!("{id} → {out}").into();
+                    self.show_active(window, cx);
                 }
-                self.show_active(window, cx);
             }
         }
     }
@@ -384,6 +406,46 @@ impl Shell {
                 };
                 Tab::new().label(label)
             }))
+    }
+
+    fn render_proyeccion(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        let etiqueta = if self.proyeccion.is_some() {
+            "Actualizar proyección"
+        } else {
+            "Ver proyección"
+        };
+        let actualizar = Button::new("actualizar-proyeccion")
+            .ghost()
+            .xsmall()
+            .label(etiqueta)
+            .on_click(cx.listener(|this, _, _, cx| this.proyectar_editor(cx)));
+        let mut controles = h_flex().gap_2().child(actualizar);
+        if self.proyeccion.is_some() {
+            controles = controles.child(
+                Button::new("ocultar-proyeccion")
+                    .ghost()
+                    .xsmall()
+                    .label("Ocultar")
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.proyeccion = None;
+                        cx.notify();
+                    })),
+            );
+        }
+        let mut panel = v_flex().px_4().pb_2().child(controles);
+        if let Some(muestra) = self.proyeccion.clone() {
+            panel = panel.child(
+                div()
+                    .id("proyeccion-documento")
+                    .role(Role::Status)
+                    .test_support()
+                    .aria_label(muestra.clone())
+                    .text_xs()
+                    .text_color(cx.theme().muted_foreground)
+                    .child(muestra),
+            );
+        }
+        panel
     }
 
     fn render_sidebar(&self, cx: &mut Context<Self>) -> impl IntoElement {
@@ -463,17 +525,19 @@ impl Render for Shell {
                             .size_range(px(160.)..px(480.))
                             .child(self.render_sidebar(cx)),
                     )
-                    .child(resizable_panel().child(
-                        v_flex().size_full().child(self.render_tabs(cx)).child(
-                            div().flex_1().p_4().when(has_doc, |d| {
-                                d.child(
-                                    div().id("editor").test_support().size_full().child(
+                    .child(
+                        resizable_panel().child(
+                            v_flex()
+                                .size_full()
+                                .child(self.render_tabs(cx))
+                                .child(div().flex_1().p_4().when(has_doc, |d| {
+                                    d.child(div().id("editor").test_support().size_full().child(
                                         Textarea::new(&self.editor).h_full().bordered(false),
-                                    ),
-                                )
-                            }),
+                                    ))
+                                }))
+                                .when(has_doc, |d| d.child(self.render_proyeccion(cx))),
                         ),
-                    )),
+                    ),
             )
             .child(
                 h_flex()
@@ -527,8 +591,157 @@ mod tests {
     }
 
     #[gpui_kit::test]
+    fn no_sobrescribe_una_edicion_externa_y_conserva_el_borrador(cx: &mut TestAppContext) {
+        let dir = boveda();
+        let archivo = dir.join("inicio.md");
+        cx.update(|cx| {
+            ui_kit::init(cx);
+            init(cx);
+        });
+        let mut shell = None;
+        let handle = cx.open_window(size(px(1000.), px(700.)), |window, cx| {
+            let view = cx.new(|cx| Shell::new(Some(dir.clone()), window, cx));
+            shell = Some(view.clone());
+            Root::new(view, window, cx)
+        });
+        let shell = shell.unwrap();
+
+        cx.update_window(handle.into(), |_, window, cx| {
+            shell.update(cx, |s, cx| s.open_doc("inicio.md", window, cx));
+            window.render_frame(cx);
+            window.click("editor", cx);
+            window.press("ctrl-end", cx);
+            window.input("mi borrador", cx);
+            let borrador = shell.read(cx).editor.read(cx).value().to_string();
+            assert!(borrador.ends_with("mi borrador"));
+
+            std::fs::write(&archivo, "Texto de otro editor").unwrap();
+            window.press("ctrl-s", cx);
+            assert_eq!(
+                std::fs::read_to_string(&archivo).unwrap(),
+                "Texto de otro editor"
+            );
+            let estado = window
+                .find("estado")
+                .label()
+                .unwrap_or_default()
+                .to_string();
+            assert!(estado.contains("cambió fuera de Sutrela"), "{estado}");
+            assert!(estado.contains("borrador sigue abierto"), "{estado}");
+
+            // La ruta de la paleta debe proteger el borrador igual que el atajo.
+            std::fs::remove_file(&archivo).unwrap();
+            shell.update(cx, |s, cx| {
+                s.palette_items = s.command_entries();
+                let fila = s
+                    .palette_items
+                    .iter()
+                    .position(|(_, accion)| {
+                        matches!(accion, super::PaletteAction::Run(id) if id == "doc.save")
+                    })
+                    .unwrap();
+                s.on_palette_confirm(fila, window, cx);
+            });
+            window.render_frame(cx);
+            let estado = window
+                .find("estado")
+                .label()
+                .unwrap_or_default()
+                .to_string();
+            assert!(estado.contains("ya no existe en disco"), "{estado}");
+            assert!(!archivo.exists());
+
+            window.press("ctrl-w", cx);
+            let s = shell.read(cx);
+            assert_eq!(s.editor.read(cx).value().to_string(), borrador);
+            let tab = s.ctx.workspace.active_tab().unwrap();
+            assert_eq!(tab.text, borrador);
+            assert!(tab.dirty());
+        })
+        .unwrap();
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[gpui_kit::test]
+    fn proyeccion_lee_borrador_y_sigue_pestana_sin_escribir(cx: &mut TestAppContext) {
+        let dir = boveda();
+        let original = "Ondas\n\n```txt\ncontenido interno\n```\n\nEpílogo\n";
+        std::fs::write(dir.join("clases/fisica.md"), original).unwrap();
+        cx.update(|cx| {
+            ui_kit::init(cx);
+            init(cx);
+        });
+        let mut shell = None;
+        let handle = cx.open_window(size(px(1000.), px(700.)), |window, cx| {
+            let view = cx.new(|cx| Shell::new(Some(dir.clone()), window, cx));
+            shell = Some(view.clone());
+            Root::new(view, window, cx)
+        });
+        let shell = shell.unwrap();
+        cx.update_window(handle.into(), |_, window, cx| {
+            shell.update(cx, |s, cx| s.open_doc("clases/fisica.md", window, cx));
+            window.render_frame(cx);
+            assert!(shell.read(cx).proyeccion.is_none());
+            window.click("editor", cx);
+            window.press("ctrl-home", cx);
+            window.input("Borrador: ", cx);
+            shell.update(cx, |s, cx| s.proyectar_editor(cx));
+            window.render_frame(cx);
+            let lectura = window
+                .find("proyeccion-documento")
+                .label()
+                .unwrap_or_default()
+                .to_string();
+            assert!(lectura.contains("Borrador: Ondas"), "{lectura}");
+            assert!(lectura.contains("Región 1 de 3"), "{lectura}");
+            assert!(!lectura.contains("contenido interno") && !lectura.contains("Epílogo"));
+            assert_eq!(
+                shell.read(cx).editor.read(cx).value().to_string(),
+                format!("Borrador: {original}")
+            );
+            let otro = shell
+                .read(cx)
+                .ctx
+                .workspace
+                .vault
+                .as_ref()
+                .unwrap()
+                .files()
+                .into_iter()
+                .find(|n| n != "clases/fisica.md")
+                .unwrap();
+            shell.update(cx, |s, cx| s.open_doc(&otro, window, cx));
+            assert!(
+                !shell
+                    .read(cx)
+                    .proyeccion
+                    .as_ref()
+                    .unwrap()
+                    .contains("Borrador: Ondas")
+            );
+            shell.update(cx, |s, cx| s.open_doc("clases/fisica.md", window, cx));
+            assert!(
+                shell
+                    .read(cx)
+                    .proyeccion
+                    .as_ref()
+                    .unwrap()
+                    .contains("Borrador: Ondas")
+            );
+            assert!(shell.read(cx).ctx.workspace.active_tab().unwrap().dirty());
+        })
+        .unwrap();
+        assert_eq!(
+            std::fs::read_to_string(dir.join("clases/fisica.md")).unwrap(),
+            original
+        );
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[gpui_kit::test]
     fn abrir_escribir_guardar_y_cerrar(cx: &mut TestAppContext) {
         let dir = boveda();
+        let siguiente = boveda();
         cx.update(|cx| {
             ui_kit::init(cx);
             init(cx);
@@ -554,6 +767,24 @@ mod tests {
             window.click("editor", cx);
             window.press("ctrl-end", cx);
             window.input("y luz", cx);
+            window.press("ctrl-w", cx);
+            window.render_frame(cx);
+            let estado = window
+                .find("estado")
+                .label()
+                .unwrap_or_default()
+                .to_string();
+            assert!(estado.contains("antes de cerrar"), "{estado}");
+            assert!(shell.read(cx).ctx.workspace.active_tab().unwrap().dirty());
+            shell.update(cx, |s, cx| s.open_vault(siguiente.clone(), window, cx));
+            window.render_frame(cx);
+            let estado = window
+                .find("estado")
+                .label()
+                .unwrap_or_default()
+                .to_string();
+            assert!(estado.contains("antes de cambiar de bóveda"), "{estado}");
+            assert!(shell.read(cx).editor.read(cx).value().ends_with("y luz"));
             window.press("ctrl-s", cx);
             let estado = window
                 .find("estado")
@@ -575,5 +806,6 @@ y luz"
         .unwrap();
         cx.update(|cx| assert!(shell.read(cx).ctx.workspace.tabs.is_empty()));
         std::fs::remove_dir_all(dir).unwrap();
+        std::fs::remove_dir_all(siguiente).unwrap();
     }
 }

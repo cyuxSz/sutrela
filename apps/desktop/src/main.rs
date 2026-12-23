@@ -1,6 +1,7 @@
 //! Sutrela de escritorio: shell gpui-kit. Uso: `sutrela-desktop [carpeta-de-boveda]`.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod proyeccion;
 mod shell;
 
 use ui_kit::gpui_kit::*;
