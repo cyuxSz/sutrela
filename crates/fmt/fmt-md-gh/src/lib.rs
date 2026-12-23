@@ -11,7 +11,7 @@
 //! No resuelve imágenes en línea ni escenas ni fija un límite para la ruta completa.
 //! El exportador no lee disco ni red; la CLI todavía usa `NoAssets`.
 
-use std::collections::{BTreeSet, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashSet};
 use sutrela_model::format::{Assets, Bundle, Exporter};
 use sutrela_model::{BlockKind, Document, Result};
 
@@ -35,11 +35,14 @@ impl Exporter for MdGithub {
                     _ => None,
                 })
                 .collect();
-            let reservadas = rutas_en_conflicto(&rutas, &markdown);
-            for ruta in rutas {
-                if !reservadas.contains(&ruta.to_uppercase())
-                    && let Some(bytes) = assets.get(&ruta)
-                {
+            // Una referencia sin archivo no debe impedir que se incluya otra que sí existe.
+            let disponibles: BTreeMap<_, _> = rutas
+                .into_iter()
+                .filter_map(|ruta| assets.get(&ruta).map(|bytes| (ruta, bytes)))
+                .collect();
+            let reservadas = rutas_en_conflicto(&disponibles.keys().cloned().collect(), &markdown);
+            for (ruta, bytes) in disponibles {
+                if !reservadas.contains(&ruta.to_uppercase()) {
                     bundle.add(ruta, bytes);
                 }
             }
@@ -118,7 +121,7 @@ fn rutas_en_conflicto(rutas: &BTreeSet<String>, markdown: &str) -> HashSet<Strin
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::{cell::RefCell, collections::BTreeMap};
+    use std::cell::RefCell;
     use sutrela_model::format::NoAssets;
 
     #[test]
@@ -222,7 +225,33 @@ mod tests {
         assert_eq!(salida.files["nota.md"], salida_basica.files["nota.md"]);
         assert_eq!(salida.files["img/correcta.png"], [9]);
         assert_eq!(salida.files.len(), 2);
-        assert_eq!(memoria.consultas.take(), ["img/correcta.png"]);
+        assert_eq!(
+            memoria.consultas.take(),
+            [
+                "NOTA.md",
+                "img/Dibujo.png",
+                "img/SUB/otra.png",
+                "img/correcta.png",
+                "img/dibujo.png",
+                "img/sub",
+                "nota.md/figura.png",
+            ]
+        );
+    }
+
+    #[test]
+    fn una_referencia_sin_archivo_no_excluye_la_que_existe() {
+        let doc = sutrela_md::parse(
+            "![falta](img/Dibujo.png)\n\n![está](img/dibujo.png)\n\n![falta](img/dibujo.png/otra.png)\n",
+        )
+        .doc;
+        let memoria = Memoria {
+            archivos: BTreeMap::from([("img/dibujo.png", vec![1])]),
+            ..Memoria::default()
+        };
+        let salida = MdGithub.export(&doc, "nota", &memoria).unwrap();
+        assert_eq!(salida.files["img/dibujo.png"], [1]);
+        assert_eq!(salida.files.len(), 2);
     }
 
     #[test]
@@ -387,7 +416,7 @@ mod tests {
             ..Memoria::default()
         };
         let salida = MdGithub.export(&doc, "Straße", &memoria).unwrap();
-        assert_eq!(memoria.consultas.take(), ["img/si.png"]);
+        assert_eq!(memoria.consultas.take(), ["STRASSE.MD", "img/si.png"]);
         assert_eq!(salida.files.len(), 2);
         assert_eq!(salida.files["img/si.png"], [2]);
         assert_eq!(
