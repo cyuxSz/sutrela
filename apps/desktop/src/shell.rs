@@ -374,6 +374,7 @@ impl Shell {
                 });
             }
             PaletteAction::Open(path) => self.open_doc(&path, window, cx),
+            PaletteAction::Run(id) if id == "doc.save" => self.save(&Save, window, cx),
             PaletteAction::Run(id) => {
                 self.sync_editor(cx);
                 if let Some(out) = self.run(&id, json!({}), cx) {
@@ -587,6 +588,78 @@ mod tests {
         )
         .unwrap();
         dir
+    }
+
+    #[gpui_kit::test]
+    fn no_sobrescribe_una_edicion_externa_y_conserva_el_borrador(cx: &mut TestAppContext) {
+        let dir = boveda();
+        let archivo = dir.join("inicio.md");
+        cx.update(|cx| {
+            ui_kit::init(cx);
+            init(cx);
+        });
+        let mut shell = None;
+        let handle = cx.open_window(size(px(1000.), px(700.)), |window, cx| {
+            let view = cx.new(|cx| Shell::new(Some(dir.clone()), window, cx));
+            shell = Some(view.clone());
+            Root::new(view, window, cx)
+        });
+        let shell = shell.unwrap();
+
+        cx.update_window(handle.into(), |_, window, cx| {
+            shell.update(cx, |s, cx| s.open_doc("inicio.md", window, cx));
+            window.render_frame(cx);
+            window.click("editor", cx);
+            window.press("ctrl-end", cx);
+            window.input("mi borrador", cx);
+            let borrador = shell.read(cx).editor.read(cx).value().to_string();
+            assert!(borrador.ends_with("mi borrador"));
+
+            std::fs::write(&archivo, "Texto de otro editor").unwrap();
+            window.press("ctrl-s", cx);
+            assert_eq!(
+                std::fs::read_to_string(&archivo).unwrap(),
+                "Texto de otro editor"
+            );
+            let estado = window
+                .find("estado")
+                .label()
+                .unwrap_or_default()
+                .to_string();
+            assert!(estado.contains("cambió fuera de Sutrela"), "{estado}");
+            assert!(estado.contains("borrador sigue abierto"), "{estado}");
+
+            // La ruta de la paleta debe proteger el borrador igual que el atajo.
+            std::fs::remove_file(&archivo).unwrap();
+            shell.update(cx, |s, cx| {
+                s.palette_items = s.command_entries();
+                let fila = s
+                    .palette_items
+                    .iter()
+                    .position(|(_, accion)| {
+                        matches!(accion, super::PaletteAction::Run(id) if id == "doc.save")
+                    })
+                    .unwrap();
+                s.on_palette_confirm(fila, window, cx);
+            });
+            window.render_frame(cx);
+            let estado = window
+                .find("estado")
+                .label()
+                .unwrap_or_default()
+                .to_string();
+            assert!(estado.contains("ya no existe en disco"), "{estado}");
+            assert!(!archivo.exists());
+
+            window.press("ctrl-w", cx);
+            let s = shell.read(cx);
+            assert_eq!(s.editor.read(cx).value().to_string(), borrador);
+            let tab = s.ctx.workspace.active_tab().unwrap();
+            assert_eq!(tab.text, borrador);
+            assert!(tab.dirty());
+        })
+        .unwrap();
+        std::fs::remove_dir_all(dir).unwrap();
     }
 
     #[gpui_kit::test]

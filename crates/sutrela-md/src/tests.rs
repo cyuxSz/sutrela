@@ -420,6 +420,31 @@ fn editar_cita_no_absorbe_el_parrafo_siguiente() {
 }
 
 #[test]
+fn editar_cita_no_absorbe_imagenes_diagramas_ni_codigo_sangrado() {
+    for eol in ["\n", "\r\n"] {
+        for siguiente in [
+            "![alt](pic.png)\n",
+            "![](flujo.sdraw)\n",
+            "    let a = 1;\n",
+        ] {
+            let fuente = format!("> Nota.\n>\n{siguiente}").replace('\n', eol);
+            let p = parse(&fuente);
+            assert_eq!(p.write(&p.doc), fuente);
+            let mut doc = p.doc.clone();
+            assert_eq!(doc.blocks.len(), 2, "{siguiente}");
+            assert!(!matches!(doc.blocks[1].kind, BlockKind::Paragraph));
+            doc.blocks[0].content = vec![Inline::text("Editada.")];
+            let guardado = p.write(&doc);
+            assert_eq!(
+                guardado,
+                format!("> Editada.\n\n{siguiente}").replace('\n', eol)
+            );
+            assert_eq!(shape(&parse(&guardado).doc), shape(&doc));
+        }
+    }
+}
+
+#[test]
 fn editar_alerta_conserva_referencias_y_parrafo_separado() {
     for eol in ["\n", "\r\n"] {
         let fuente = concat!(

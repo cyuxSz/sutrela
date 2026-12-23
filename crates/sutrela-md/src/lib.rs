@@ -59,7 +59,7 @@ impl Parsed {
     /// `doc` normalmente es `self.doc` editado. Bloques nuevos o modificados se regeneran con
     /// [`render_block`]. Los separadores originales se conservan entre bloques que mantienen tipo
     /// y posición relativa, aunque cambie su contenido. Si regenerar una cita elimina su
-    /// última línea de cita vacía, se añade la separación necesaria para no absorber el párrafo siguiente.
+    /// última línea de cita vacía, se añade la separación necesaria para no absorber el bloque siguiente.
     pub fn write(&self, doc: &Document) -> String {
         let mut out = String::with_capacity(self.source.len() + 64);
         match &self.frontmatter {
@@ -92,10 +92,9 @@ impl Parsed {
                 match (prev_original, same_variant) {
                     (Some(p), Some(k)) if k == p + 1 => {
                         let original = &self.originals[p];
-                        // El renderizador puede quitar el > vacío final de una cita. Sin una
-                        // línea en blanco, el párrafo siguiente sería continuación de la cita.
+                        // El renderizador puede quitar el > vacío final de una cita. Sin una línea
+                        // en blanco, la cita absorbería párrafos, imágenes o código sangrado.
                         if matches!(previous.kind, BlockKind::Quote | BlockKind::Callout { .. })
-                            && matches!(block.kind, BlockKind::Paragraph)
                             && original.block != *previous
                             && !begins_with_blank_line(&original.gap)
                         {

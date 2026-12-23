@@ -1,7 +1,7 @@
 //! Espacio de trabajo: bóveda abierta, pestañas y sus comandos.
 
 use serde::{Deserialize, Serialize};
-use sutrela_store::Vault;
+use sutrela_store::{SaveOutcome, Vault};
 
 use crate::command::anyhow_like::{CommandError, Result};
 use crate::{AppCtx, Command, CommandRegistry};
@@ -193,10 +193,23 @@ impl Command for DocSave {
         if !ws.tabs[i].dirty() {
             return Ok(false);
         }
-        let (path, text) = (ws.tabs[i].path.clone(), ws.tabs[i].text.clone());
-        ws.vault()?.write(&path, &text).map_err(io)?;
-        ws.tabs[i].saved = text;
-        Ok(true)
+        let tab = &ws.tabs[i];
+        let resultado = ws
+            .vault()?
+            .write_if_unchanged(&tab.path, &tab.saved, &tab.text)
+            .map_err(io)?;
+        let motivo = match resultado {
+            SaveOutcome::Saved => {
+                ws.tabs[i].saved = ws.tabs[i].text.clone();
+                return Ok(true);
+            }
+            SaveOutcome::Changed => "cambió fuera de Sutrela",
+            SaveOutcome::Deleted => "ya no existe en disco",
+        };
+        Err(CommandError::Failed(format!(
+            "No se guardó «{}»: {motivo}. Tu borrador sigue abierto; puedes copiar el texto.",
+            tab.path
+        )))
     }
 }
 
